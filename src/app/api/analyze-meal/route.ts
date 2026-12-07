@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
+import { requireApiAuth } from "@/lib/supabase/server";
 import type { DetectedFoodItem, PhotoAnalysisResult } from "@/types/nutrition";
 
 const RequestSchema = z.object({
@@ -253,6 +254,9 @@ async function analyzeWithGemini(
 
 export async function POST(request: NextRequest) {
   try {
+    const authError = await requireApiAuth();
+    if (authError) return authError;
+
     const openRouterKey = process.env.OPENROUTER_API_KEY?.trim();
     const geminiKey = process.env.GEMINI_API_KEY?.trim();
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { isSupabaseServerConfigured } from "@/lib/supabase/server";
 import type { HealthDailyMetrics, WorkoutItem } from "@/types/nutrition";
 
 // Buffer em memória para testes locais quando Supabase ainda não está configurado
@@ -228,6 +229,13 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  if (isSupabaseServerConfigured()) {
+    return NextResponse.json(
+      { error: "Method not allowed in cloud mode. Use authenticated POST." },
+      { status: 405 }
+    );
+  }
+
   const dateParam = request.nextUrl.searchParams.get("date");
   const store = getLocalStore();
 

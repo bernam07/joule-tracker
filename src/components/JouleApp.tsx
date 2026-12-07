@@ -14,6 +14,7 @@ import {
   Utensils,
 } from "lucide-react";
 import { EnergyLedger } from "@/components/EnergyLedger";
+import { AuthGate } from "@/components/AuthGate";
 import { PhotoAnalyzerModal } from "@/components/PhotoAnalyzerModal";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 import { ManualEntryModal } from "@/components/ManualEntryModal";
@@ -35,7 +36,10 @@ import {
   saveHealthMetrics,
   saveProfile,
 } from "@/lib/storage";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  createSupabaseBrowserClient,
+  isSupabaseConfigured,
+} from "@/lib/supabase/client";
 import {
   MEAL_LABELS,
   type FoodEntry,
@@ -60,8 +64,13 @@ export function JouleApp() {
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [defaultMealType, setDefaultMealType] = useState<MealType>("lunch");
 
+  const supabaseEnabled = isSupabaseConfigured();
+
+  const [authChecked, setAuthChecked] = useState(!supabaseEnabled);
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
-  const [mode, setMode] = useState<"supabase" | "local">("local");
+  const [mode, setMode] = useState<"supabase" | "local">(
+    supabaseEnabled ? "supabase" : "local"
+  );
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [entries, setEntries] = useState<FoodEntry[]>([]);
   const [health, setHealth] = useState<HealthDailyMetrics | null>(null);
@@ -78,8 +87,54 @@ export function JouleApp() {
     setDefaultMealType(inferCurrentMealType());
   }, []);
 
+  const syncAuthSession = useCallback(async () => {
+    if (!supabaseEnabled) {
+      setAuthChecked(true);
+      return;
+    }
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) {
+      setAuthChecked(true);
+      return;
+    }
+    const { data } = await supabase.auth.getUser();
+    const email = data.user?.email ?? null;
+    setUserEmail(email);
+    if (!email) {
+      setEntries([]);
+      setHealth(null);
+      setProfile(DEFAULT_PROFILE);
+    }
+    setAuthChecked(true);
+  }, [supabaseEnabled]);
+
+  useEffect(() => {
+    void syncAuthSession();
+    if (!supabaseEnabled) return;
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      const email = session?.user?.email ?? null;
+      setUserEmail(email);
+      if (!email) {
+        setEntries([]);
+        setHealth(null);
+        setProfile(DEFAULT_PROFILE);
+      }
+      setAuthChecked(true);
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [supabaseEnabled, syncAuthSession]);
+
   const refreshAll = useCallback(async () => {
     if (!selectedDate) return;
+    if (supabaseEnabled && !userEmail) return;
     setLoading(true);
     try {
       const [profileRes, dayEntries, dayHealth] = await Promise.all([
@@ -91,16 +146,10 @@ export function JouleApp() {
       setMode(profileRes.mode);
       setEntries(dayEntries);
       setHealth(dayHealth);
-
-      const supabase = createSupabaseBrowserClient();
-      if (supabase) {
-        const { data } = await supabase.auth.getUser();
-        setUserEmail(data.user?.email ?? null);
-      }
     } finally {
       setLoading(false);
     }
-  }, [selectedDate]);
+  }, [selectedDate, supabaseEnabled, userEmail]);
 
   useEffect(() => {
     void refreshAll();
@@ -145,6 +194,31 @@ export function JouleApp() {
 
   const mealOrder: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
   const isToday = !selectedDate || !todayIso || selectedDate === todayIso;
+
+  if (!authChecked) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-[var(--bg-canvas)]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-lg font-extrabold text-[var(--accent-vital)]">
+            J
+          </div>
+          <p className="text-xs font-medium text-[var(--ink-muted)]">
+            Checking session...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (supabaseEnabled && !userEmail) {
+    return (
+      <AuthGate
+        onAuthenticated={async () => {
+          await syncAuthSession();
+        }}
+      />
+    );
+  }
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 pt-safe pb-28">
@@ -354,7 +428,10 @@ export function JouleApp() {
             mode={mode}
             userEmail={userEmail}
             onSaveProfile={handleSaveProfile}
-            onAuthChange={refreshAll}
+            onAuthChange={async () => {
+              await syncAuthSession();
+              await refreshAll();
+            }}
           />
         )}
       </main>

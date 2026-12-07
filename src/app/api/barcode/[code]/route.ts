@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiAuth } from "@/lib/supabase/server";
 import type { BarcodeProduct } from "@/types/nutrition";
 
 interface OpenFoodFactsResponse {
@@ -47,6 +48,9 @@ export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ code: string }> }
 ) {
+  const authError = await requireApiAuth();
+  if (authError) return authError;
+
   const { code } = await context.params;
   const cleanCode = code.replace(/\D/g, "");
 

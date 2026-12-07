@@ -51,8 +51,11 @@ export async function loadProfile(): Promise<{
   profile: UserProfile;
   mode: "supabase" | "local";
 }> {
-  const userId = await getActiveUserId();
-  if (userId) {
+  if (isSupabaseConfigured()) {
+    const userId = await getActiveUserId();
+    if (!userId) {
+      return { profile: DEFAULT_PROFILE, mode: "supabase" };
+    }
     const supabase = createSupabaseBrowserClient()!;
     const { data } = await supabase
       .from("profiles")
@@ -65,6 +68,7 @@ export async function loadProfile(): Promise<{
     if (data) {
       return { profile: data as UserProfile, mode: "supabase" };
     }
+    return { profile: DEFAULT_PROFILE, mode: "supabase" };
   }
   return {
     profile: readLocal<UserProfile>(KEYS.profile, DEFAULT_PROFILE),
@@ -93,8 +97,9 @@ export async function saveProfile(profile: UserProfile): Promise<void> {
 }
 
 export async function loadFoodEntries(dateIso: string): Promise<FoodEntry[]> {
-  const userId = await getActiveUserId();
-  if (userId) {
+  if (isSupabaseConfigured()) {
+    const userId = await getActiveUserId();
+    if (!userId) return [];
     const supabase = createSupabaseBrowserClient()!;
     const { data } = await supabase
       .from("food_entries")
@@ -160,8 +165,9 @@ export async function deleteFoodEntry(id: string): Promise<void> {
 export async function loadHealthMetrics(
   dateIso: string
 ): Promise<HealthDailyMetrics | null> {
-  const userId = await getActiveUserId();
-  if (userId) {
+  if (isSupabaseConfigured()) {
+    const userId = await getActiveUserId();
+    if (!userId) return null;
     const supabase = createSupabaseBrowserClient()!;
     const { data } = await supabase
       .from("health_daily_metrics")
