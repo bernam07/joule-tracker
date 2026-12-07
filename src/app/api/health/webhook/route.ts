@@ -145,6 +145,7 @@ function parseSleepToMinutes(raw: unknown, preferHours: boolean): number {
 
   let explicitMinutes = 0;
   let plainNumericSum = 0;
+  let hasColonDuration = false;
 
   for (const token of tokens) {
     if (typeof token === "number") {
@@ -153,18 +154,20 @@ function parseSleepToMinutes(raw: unknown, preferHours: boolean): number {
     }
     if (typeof token !== "string") continue;
 
-    // HH:MM:SS (e.g. "1:17:00" from Apple Shortcuts Duration for stages >= 1 hour)
+    // HH:MM:SS (e.g. "1:16:59" from Apple Shortcuts Duration for stages >= 1 hour)
     const hms = token.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
     if (hms) {
+      hasColonDuration = true;
       explicitMinutes += Number(hms[1]) * 60 + Number(hms[2]) + Number(hms[3]) / 60;
       continue;
     }
 
     // Two-part colon format ("25:00" or "5:56"):
-    // Apple Shortcuts formats Health Sample Duration < 1 hour as MM:SS (e.g. "25:00" = 25 min),
+    // Apple Shortcuts formats Health Sample Duration < 1 hour as MM:SS (e.g. "9:59" = 9m 59s),
     // whereas a single standalone string sent via sleep_hours (e.g. "5:56") is H:MM.
     const twoPart = token.match(/^(\d{1,2}):(\d{2})$/);
     if (twoPart) {
+      hasColonDuration = true;
       const a = Number(twoPart[1]);
       const b = Number(twoPart[2]);
       if (preferHours && tokens.length === 1 && a <= 24) {
@@ -197,8 +200,9 @@ function parseSleepToMinutes(raw: unknown, preferHours: boolean): number {
 
   let numericMinutes = 0;
   if (plainNumericSum > 0) {
-    if (plainNumericSum > 1440) {
-      numericMinutes = plainNumericSum / 60; // seconds -> minutes
+    if (hasColonDuration || plainNumericSum > 1440) {
+      // Inside a colon-formatted Shortcuts Duration list, bare numbers like "59" are sub-minute seconds!
+      numericMinutes = plainNumericSum / 60;
     } else if (preferHours && plainNumericSum <= 24) {
       numericMinutes = plainNumericSum * 60; // hours -> minutes
     } else {
@@ -478,8 +482,6 @@ export async function POST(request: NextRequest) {
         ok: true,
         storage: "supabase",
         metrics: normalized,
-        received_sleep:
-          body.sleep_minutes ?? body.sleep_hours ?? body.sleep ?? body.sleep_seconds ?? null,
       });
     }
 
