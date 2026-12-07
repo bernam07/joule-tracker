@@ -478,6 +478,8 @@ export async function POST(request: NextRequest) {
         ok: true,
         storage: "supabase",
         metrics: normalized,
+        received_sleep:
+          body.sleep_minutes ?? body.sleep_hours ?? body.sleep ?? body.sleep_seconds ?? null,
       });
     }
 
