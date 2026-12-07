@@ -87,7 +87,7 @@ function normalizePayload(body: Record<string, unknown>): HealthDailyMetrics {
     }
 
     const workouts: WorkoutItem[] = (dataObj.workouts ?? []).map((w) => ({
-      name: w.name || "Treino",
+      name: w.name || "Workout",
       duration_min: Math.round(num(w.duration) / 60),
       calories: Math.round(num(w.activeEnergyBurned?.qty)),
       started_at: w.start,
@@ -110,7 +110,7 @@ function normalizePayload(body: Record<string, unknown>): HealthDailyMetrics {
   // Caso 1: JSON plano enviado pelo Atalho da Apple (Shortcuts)
   const workoutsRaw = Array.isArray(body.workouts) ? body.workouts : [];
   const workouts: WorkoutItem[] = workoutsRaw.map((w: Record<string, unknown>) => ({
-    name: String(w.name || "Treino"),
+    name: String(w.name || "Workout"),
     duration_min: Math.round(num(w.duration_min ?? w.duration)),
     calories: Math.round(num(w.calories)),
     started_at: typeof w.started_at === "string" ? w.started_at : undefined,
@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
     const token = extractToken(request);
     if (!token) {
       return NextResponse.json(
-        { error: "Token de autenticação em falta (usa o cabeçalho X-Webhook-Token ou Authorization: Bearer)." },
+        { error: "Missing auth token (pass X-Webhook-Token or Authorization: Bearer)." },
         { status: 401 }
       );
     }
@@ -171,7 +171,7 @@ export async function POST(request: NextRequest) {
 
       if (profileErr || !profile) {
         return NextResponse.json(
-          { error: "Token de webhook inválido." },
+          { error: "Invalid webhook token." },
           { status: 401 }
         );
       }
@@ -189,7 +189,7 @@ export async function POST(request: NextRequest) {
       if (upsertErr) {
         console.error("[health/webhook] upsert error:", upsertErr);
         return NextResponse.json(
-          { error: "Falha ao gravar métricas no Supabase." },
+          { error: "Failed to save metrics to Supabase." },
           { status: 500 }
         );
       }
@@ -205,7 +205,7 @@ export async function POST(request: NextRequest) {
     const expectedLocal = process.env.LOCAL_WEBHOOK_TOKEN || "joule-local-dev-token";
     if (token !== expectedLocal) {
       return NextResponse.json(
-        { error: "Token local inválido. Confirma o token na aba Helio / Zepp." },
+        { error: "Invalid local token. Check your token in the Helio / Zepp tab." },
         { status: 401 }
       );
     }
@@ -221,7 +221,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     console.error("[health/webhook] error:", err);
     return NextResponse.json(
-      { error: "Payload JSON inválido ou erro interno no webhook." },
+      { error: "Invalid JSON payload or internal webhook error." },
       { status: 400 }
     );
   }

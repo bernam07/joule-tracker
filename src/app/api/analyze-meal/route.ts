@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { DetectedFoodItem, PhotoAnalysisResult } from "@/types/nutrition";
 
 const RequestSchema = z.object({
-  imageBase64: z.string().min(50, "Imagem inválida ou demasiado pequena."),
+  imageBase64: z.string().min(50, "Invalid or too small image."),
   mimeType: z
     .enum(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"])
     .default("image/jpeg"),
@@ -12,45 +12,45 @@ const RequestSchema = z.object({
 });
 
 const SYSTEM_INSTRUCTION =
-  "És um nutricionista clínico rigoroso especializado em estimativa visual de porções e composição nutricional (Tabela da Composição de Alimentos de Portugal / USDA). Devolve sempre JSON estrito sem texto fora do objeto JSON.";
+  "You are a rigorous clinical nutritionist specializing in visual portion estimation and nutritional composition (USDA / European food databases). Always return strict JSON with no text outside the JSON object.";
 
 const MEAL_RESPONSE_SCHEMA = {
   type: "object",
   properties: {
     meal_summary: {
       type: "string",
-      description: "Nome curto e natural do prato em português europeu.",
+      description: "Short, natural title for the dish in English.",
     },
     items: {
       type: "array",
-      description: "Lista de cada alimento ou componente visível na refeição.",
+      description: "List of each food item or component visible in the meal.",
       items: {
         type: "object",
         properties: {
           name: {
             type: "string",
-            description: "Nome do alimento em português europeu (ex: Peito de frango grelhado).",
+            description: "Food name in English (e.g., Grilled chicken breast).",
           },
           estimated_grams: {
             type: "number",
-            description: "Peso estimado da porção visível em gramas.",
+            description: "Estimated visible portion weight in grams.",
           },
           calories: {
             type: "number",
-            description: "Calorias estimadas (kcal) para essa porção.",
+            description: "Estimated calories (kcal) for this portion.",
           },
-          protein_g: { type: "number", description: "Proteína em gramas." },
-          carbs_g: { type: "number", description: "Hidratos de carbono em gramas." },
-          fat_g: { type: "number", description: "Gordura em gramas." },
-          fiber_g: { type: "number", description: "Fibra em gramas." },
+          protein_g: { type: "number", description: "Protein in grams." },
+          carbs_g: { type: "number", description: "Carbohydrates in grams." },
+          fat_g: { type: "number", description: "Fat in grams." },
+          fiber_g: { type: "number", description: "Fiber in grams." },
           confidence: {
             type: "string",
             enum: ["high", "medium", "low"],
-            description: "Grau de confiança na identificação e estimativa da porção.",
+            description: "Confidence level in item identification and portion estimate.",
           },
           notes: {
             type: "string",
-            description: "Nota breve sobre preparação ou suposições (ex: inclui ~5g de azeite).",
+            description: "Brief note on preparation or assumptions (e.g., includes ~5g olive oil).",
           },
         },
         required: [
@@ -67,7 +67,7 @@ const MEAL_RESPONSE_SCHEMA = {
     },
     total_calories: {
       type: "number",
-      description: "Soma total das calorias de todos os itens.",
+      description: "Total sum of calories across all items.",
     },
   },
   required: ["meal_summary", "items", "total_calories"],
@@ -82,11 +82,11 @@ const DEFAULT_OPENROUTER_MODELS = [
 
 function buildUserPrompt(contextNote?: string): string {
   return [
-    "Analisa esta fotografia de refeição e estima as calorias e macronutrientes de cada alimento visível.",
-    "Sê realista com porções portuguesas/europeias e considera gorduras de confeção prováveis (ex: azeite em salteados ou saladas), indicando-o nas notas.",
-    "Devolve todos os nomes em português europeu.",
-    contextNote?.trim() ? `Nota adicional do utilizador: ${contextNote.trim()}` : "",
-    'Responde APENAS com JSON válido neste formato exato: {"meal_summary": string, "total_calories": number, "items": [{"name": string, "estimated_grams": number, "calories": number, "protein_g": number, "carbs_g": number, "fat_g": number, "fiber_g": number, "confidence": "high"|"medium"|"low", "notes": string}]}',
+    "Analyze this meal photo and estimate the calories and macronutrients for every visible food item.",
+    "Be realistic with portion sizes and account for likely cooking fats or dressings (e.g. olive oil, butter, sauces), noting them briefly.",
+    "Return all names and notes in English.",
+    contextNote?.trim() ? `Additional user note: ${contextNote.trim()}` : "",
+    'Respond ONLY with valid JSON in this exact shape: {"meal_summary": string, "total_calories": number, "items": [{"name": string, "estimated_grams": number, "calories": number, "protein_g": number, "carbs_g": number, "fat_g": number, "fiber_g": number, "confidence": "high"|"medium"|"low", "notes": string}]}',
   ]
     .filter(Boolean)
     .join("\n");
@@ -117,7 +117,7 @@ function sanitizeResult(
     const item = entry as Record<string, unknown>;
     const conf = item.confidence;
     return {
-      name: String(item.name || "Alimento detetado"),
+      name: String(item.name || "Detected food item"),
       estimated_grams: Math.max(1, Math.round(Number(item.estimated_grams) || 100)),
       calories: Math.max(0, Math.round(Number(item.calories) || 0)),
       protein_g: Math.max(0, Math.round((Number(item.protein_g) || 0) * 10) / 10),
@@ -131,14 +131,14 @@ function sanitizeResult(
   });
 
   if (items.length === 0) {
-    throw new Error("O modelo não conseguiu identificar alimentos na fotografia.");
+    throw new Error("Could not identify any food items in this photo.");
   }
 
   return {
     meal_summary:
       typeof raw.meal_summary === "string" && raw.meal_summary.trim()
         ? raw.meal_summary.trim()
-        : "Refeição analisada",
+        : "Analyzed meal",
     items,
     total_calories: items.reduce((acc, i) => acc + i.calories, 0),
     provider_used: provider,
@@ -207,7 +207,7 @@ async function analyzeWithOpenRouter(
 
   const content = json.choices?.[0]?.message?.content;
   if (!content) {
-    throw new Error("OpenRouter devolveu resposta vazia.");
+    throw new Error("OpenRouter returned an empty response.");
   }
 
   const parsed = extractJsonObject(content);
@@ -244,7 +244,7 @@ async function analyzeWithGemini(
 
   const rawText = interaction.output_text;
   if (!rawText) {
-    throw new Error("Gemini devolveu resposta vazia.");
+    throw new Error("Gemini returned an empty response.");
   }
 
   const parsed = extractJsonObject(rawText);
@@ -260,7 +260,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "Nenhuma chave de IA configurada (.env.local). Adiciona OPENROUTER_API_KEY (recomendado) e/ou GEMINI_API_KEY.",
+            "No AI API key configured on the server. Add OPENROUTER_API_KEY and/or GEMINI_API_KEY to your environment variables.",
         },
         { status: 503 }
       );
@@ -270,7 +270,7 @@ export async function POST(request: NextRequest) {
     const parsed = RequestSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? "Pedido inválido." },
+        { error: parsed.error.issues[0]?.message ?? "Invalid request." },
         { status: 400 }
       );
     }
@@ -280,14 +280,13 @@ export async function POST(request: NextRequest) {
 
     if (cleanBase64.length > 8_000_000) {
       return NextResponse.json(
-        { error: "A imagem é demasiado grande. Comprime ou escolhe uma foto mais leve." },
+        { error: "Image is too large. Choose or capture a smaller photo." },
         { status: 413 }
       );
     }
 
     const userPrompt = buildUserPrompt(contextNote);
 
-    // Ordem configurável: por defeito OpenRouter primeiro -> fallback automático para Gemini Flash-Lite
     const orderRaw = (process.env.AI_PROVIDER_ORDER || "openrouter,gemini")
       .split(",")
       .map((s) => s.trim().toLowerCase());
@@ -325,14 +324,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "Todos os providers de visão atingiram o limite ou falharam temporariamente. Tenta novamente dentro de instantes.",
+          "All vision providers hit a rate limit or failed temporarily. Please try again in a moment.",
       },
       { status: 502 }
     );
   } catch (err) {
     console.error("[analyze-meal] unexpected error:", err);
     return NextResponse.json(
-      { error: "Não foi possível analisar a fotografia agora. Verifica a ligação e tenta novamente." },
+      { error: "Unable to analyze the photo right now. Check your connection and try again." },
       { status: 500 }
     );
   }

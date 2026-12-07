@@ -108,8 +108,8 @@ export function ModalSheet({
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            aria-label="Fechar janela"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--ink-primary)] hover:bg-[#E2E7DE] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-vital)]"
+            aria-label="Close dialog"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-vital)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>

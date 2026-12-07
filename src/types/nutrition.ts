@@ -94,8 +94,8 @@ export interface BarcodeProduct {
 }
 
 export const MEAL_LABELS: Record<MealType, string> = {
-  breakfast: "Pequeno-almoço",
-  lunch: "Almoço",
-  dinner: "Jantar",
-  snack: "Lanches & Extras",
+  breakfast: "Breakfast",
+  lunch: "Lunch",
+  dinner: "Dinner",
+  snack: "Snacks & Extras",
 };

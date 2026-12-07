@@ -74,8 +74,8 @@ export function ManualEntryModal({
     <ModalSheet
       open={open}
       onClose={onClose}
-      title="Registo manual"
-      subtitle="Adiciona rapidamente qualquer alimento ou refeição"
+      title="Manual entry"
+      subtitle="Log any food or custom meal in seconds"
     >
       <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
         <div>
@@ -83,10 +83,10 @@ export function ManualEntryModal({
             htmlFor="manual-name"
             className="block text-xs font-semibold text-[var(--ink-primary)]"
           >
-            Nome do alimento ou prato
+            Food or meal name
           </label>
           <span id="manual-name-hint" className="mt-0.5 block text-xs text-[var(--ink-muted)]">
-            Ex: Ovos mexidos com pão de centeio
+            e.g. Scrambled eggs with sourdough toast
           </span>
           <input
             id="manual-name"
@@ -101,10 +101,10 @@ export function ManualEntryModal({
             className="joule-input mt-1"
           />
           <div id="manual-name-error" className="error-msg">
-            <span role="img" aria-label="Erro">
+            <span role="img" aria-label="Error">
               !
             </span>{" "}
-            Escreve pelo menos 2 caracteres para identificar o alimento.
+            Enter at least 2 characters to name this food.
           </div>
         </div>
 
@@ -114,10 +114,10 @@ export function ManualEntryModal({
               htmlFor="manual-calories"
               className="block text-xs font-semibold text-[var(--ink-primary)]"
             >
-              Calorias (kcal)
+              Calories (kcal)
             </label>
             <span id="manual-cal-hint" className="mt-0.5 block text-xs text-[var(--ink-muted)]">
-              Entre 0 e 5000 kcal
+              Between 0 and 5000 kcal
             </span>
             <input
               id="manual-calories"
@@ -133,10 +133,10 @@ export function ManualEntryModal({
               className="joule-input mt-1 tabular-nums"
             />
             <div id="manual-cal-error" className="error-msg">
-              <span role="img" aria-label="Erro">
+              <span role="img" aria-label="Error">
                 !
               </span>{" "}
-              Indica um valor numérico de calorias entre 0 e 5000.
+              Enter a calorie value between 0 and 5000.
             </div>
           </div>
 
@@ -145,10 +145,10 @@ export function ManualEntryModal({
               htmlFor="manual-grams"
               className="block text-xs font-semibold text-[var(--ink-primary)]"
             >
-              Peso da porção (g)
+              Serving weight (g)
             </label>
             <span id="manual-grams-hint" className="mt-0.5 block text-xs text-[var(--ink-muted)]">
-              Peso estimado ou pesado
+              Estimated or weighed
             </span>
             <input
               id="manual-grams"
@@ -164,10 +164,10 @@ export function ManualEntryModal({
               className="joule-input mt-1 tabular-nums"
             />
             <div id="manual-grams-error" className="error-msg">
-              <span role="img" aria-label="Erro">
+              <span role="img" aria-label="Error">
                 !
               </span>{" "}
-              O peso deve ser superior a 0g.
+              Weight must be greater than 0g.
             </div>
           </div>
         </div>
@@ -178,7 +178,7 @@ export function ManualEntryModal({
               htmlFor="manual-protein"
               className="block text-xs font-semibold text-[var(--macro-protein)]"
             >
-              Proteína (g)
+              Protein (g)
             </label>
             <input
               id="manual-protein"
@@ -197,7 +197,7 @@ export function ManualEntryModal({
               htmlFor="manual-carbs"
               className="block text-xs font-semibold text-[var(--macro-carbs)]"
             >
-              Hidratos (g)
+              Carbs (g)
             </label>
             <input
               id="manual-carbs"
@@ -216,7 +216,7 @@ export function ManualEntryModal({
               htmlFor="manual-fat"
               className="block text-xs font-semibold text-[var(--macro-fat)]"
             >
-              Gordura (g)
+              Fat (g)
             </label>
             <input
               id="manual-fat"
@@ -237,7 +237,7 @@ export function ManualEntryModal({
             htmlFor="manual-meal-type"
             className="block text-xs font-semibold text-[var(--ink-primary)]"
           >
-            Refeição
+            Meal
           </label>
           <select
             id="manual-meal-type"
@@ -256,9 +256,9 @@ export function ManualEntryModal({
         <button
           type="submit"
           disabled={saving}
-          className="w-full rounded-xl bg-[var(--ink-primary)] px-4 py-3 text-sm font-bold text-white hover:bg-[#1e3328] disabled:opacity-60"
+          className="w-full rounded-xl bg-[var(--ink-primary)] px-4 py-3 text-sm font-bold text-[var(--bg-canvas)] hover:bg-white disabled:opacity-60"
         >
-          {saving ? "A guardar..." : "Guardar alimento"}
+          {saving ? "Saving..." : "Save item"}
         </button>
       </form>
     </ModalSheet>

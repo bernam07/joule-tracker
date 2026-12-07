@@ -21,7 +21,7 @@ import { HelioSyncPanel } from "@/components/HelioSyncPanel";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import {
   formatLocalDateIso,
-  formatReadablePtDate,
+  formatReadableDate,
   shiftIsoDate,
 } from "@/lib/date";
 import {
@@ -148,12 +148,12 @@ export function JouleApp() {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 pt-safe pb-28">
-      {/* Cabeçalho compacto */}
+      {/* Compact top bar */}
       <header className="flex items-center justify-between gap-2 pb-3 pt-1">
         <div className="flex items-center gap-2.5">
           <div
             aria-hidden="true"
-            className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--ink-primary)] text-sm font-extrabold text-white"
+            className="flex h-9 w-9 items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-extrabold text-[var(--accent-vital)]"
           >
             J
           </div>
@@ -162,18 +162,18 @@ export function JouleApp() {
               Joule
             </span>
             <span className="mt-0.5 block text-[11px] font-medium text-[var(--ink-muted)]">
-              {mode === "supabase" ? "Nuvem Supabase" : "Local · iPhone PWA"}
+              {mode === "supabase" ? "Cloud Sync" : "Local · iPhone PWA"}
             </span>
           </div>
         </div>
 
-        {/* Navegação de data */}
+        {/* Date switcher */}
         <div className="flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
           <button
             type="button"
             disabled={!selectedDate}
             onClick={() => setSelectedDate((d) => shiftIsoDate(d, -1))}
-            aria-label="Dia anterior"
+            aria-label="Previous day"
             className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-35"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -185,13 +185,13 @@ export function JouleApp() {
             }}
             className="px-2 text-xs font-bold text-[var(--ink-primary)]"
           >
-            {formatReadablePtDate(selectedDate, todayIso)}
+            {formatReadableDate(selectedDate, todayIso)}
           </button>
           <button
             type="button"
             disabled={isToday}
             onClick={() => setSelectedDate((d) => shiftIsoDate(d, 1))}
-            aria-label="Dia seguinte"
+            aria-label="Next day"
             className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-35"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -199,15 +199,15 @@ export function JouleApp() {
         </div>
       </header>
 
-      {/* Separadores principais */}
+      {/* Primary tabs */}
       <nav
-        aria-label="Secções principais"
-        className="mb-4 grid grid-cols-3 gap-1.5 rounded-2xl bg-[var(--bg-subtle)] p-1"
+        aria-label="Main sections"
+        className="mb-4 grid grid-cols-3 gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1"
       >
         {[
-          { id: "today" as const, label: "Diário", icon: Utensils },
+          { id: "today" as const, label: "Diary", icon: Utensils },
           { id: "helio" as const, label: "Helio / Zepp", icon: Activity },
-          { id: "settings" as const, label: "Definições", icon: Settings },
+          { id: "settings" as const, label: "Settings", icon: Settings },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -219,7 +219,7 @@ export function JouleApp() {
               aria-current={active ? "page" : undefined}
               className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
                 active
-                  ? "bg-[var(--bg-surface)] text-[var(--ink-primary)] shadow-xs"
+                  ? "bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
                   : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
               }`}
             >
@@ -230,7 +230,7 @@ export function JouleApp() {
         })}
       </nav>
 
-      {/* Conteúdo */}
+      {/* Main view */}
       <main className="flex-1 space-y-4">
         {activeTab === "today" && (
           <>
@@ -241,19 +241,19 @@ export function JouleApp() {
               onOpenHelioTab={() => setActiveTab("helio")}
             />
 
-            {/* Lista de refeições */}
-            <section aria-label="Refeições registadas" className="space-y-3">
+            {/* Meal log */}
+            <section aria-label="Logged meals" className="space-y-3">
               {loading ? (
                 <div className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-center text-sm text-[var(--ink-muted)]">
-                  A carregar o teu dia...
+                  Loading your day...
                 </div>
               ) : entries.length === 0 ? (
                 <div className="rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-8 text-center">
                   <p className="text-sm font-bold text-[var(--ink-primary)]">
-                    Ainda sem refeições registadas
+                    No meals logged yet
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
-                    Tira uma foto ao prato para estimar macros com IA, faz scan ao código de barras de um produto ou adiciona manualmente em baixo.
+                    Snap a photo of your plate to estimate macros with AI, scan a product barcode, or add an item manually below.
                   </p>
                 </div>
               ) : (
@@ -289,16 +289,16 @@ export function JouleApp() {
                                 </p>
                                 {entry.source === "photo_ai" && (
                                   <span
-                                    title="Detetado por Foto IA"
+                                    title="Estimated from photo"
                                     className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-[var(--accent-vital-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-vital)]"
                                   >
                                     <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                                    Foto
+                                    AI
                                   </span>
                                 )}
                                 {entry.source === "barcode" && (
                                   <span
-                                    title="Código de barras"
+                                    title="Scanned barcode"
                                     className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ink-muted)]"
                                   >
                                     <Barcode className="h-2.5 w-2.5" aria-hidden="true" />
@@ -307,8 +307,8 @@ export function JouleApp() {
                                 )}
                               </div>
                               <p className="mt-0.5 text-xs text-[var(--ink-muted)] tabular-nums">
-                                {entry.serving_grams}g · P {entry.protein_g}g · H{" "}
-                                {entry.carbs_g}g · G {entry.fat_g}g
+                                {entry.serving_grams}g · P {entry.protein_g}g · C{" "}
+                                {entry.carbs_g}g · F {entry.fat_g}g
                               </p>
                             </div>
 
@@ -319,8 +319,8 @@ export function JouleApp() {
                               <button
                                 type="button"
                                 onClick={() => void handleDeleteEntry(entry.id)}
-                                aria-label={`Apagar ${entry.name}`}
-                                className="rounded-lg p-1.5 text-[var(--ink-muted)] hover:bg-red-50 hover:text-[var(--error-ink)]"
+                                aria-label={`Delete ${entry.name}`}
+                                className="rounded-lg p-1.5 text-[var(--ink-muted)] hover:bg-red-500/15 hover:text-[var(--error-ink)]"
                               >
                                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                               </button>
@@ -359,39 +359,39 @@ export function JouleApp() {
         )}
       </main>
 
-      {/* Dock inferior fixo na zona do polegar (Quick-Capture) */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-sm pb-safe">
+      {/* Fixed bottom thumb-zone Quick-Capture dock */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md pb-safe">
         <div className="mx-auto grid max-w-lg grid-cols-[1.3fr_1fr_auto] gap-2 px-4 py-2.5">
           <button
             type="button"
             onClick={() => setPhotoOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--ink-primary)] px-4 py-3 text-sm font-bold text-white hover:bg-[#1e3328] active:scale-[0.99]"
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--ink-primary)] px-4 py-3 text-sm font-bold text-[var(--bg-canvas)] hover:bg-white active:scale-[0.99]"
           >
             <Camera className="h-4 w-4" aria-hidden="true" />
-            Foto IA
+            AI Photo
           </button>
 
           <button
             type="button"
             onClick={() => setBarcodeOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-3 text-sm font-bold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] active:scale-[0.99]"
+            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-3 text-sm font-bold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] active:scale-[0.99]"
           >
             <Barcode className="h-4 w-4" aria-hidden="true" />
-            Barras
+            Barcode
           </button>
 
           <button
             type="button"
             onClick={() => setManualOpen(true)}
-            aria-label="Adicionar alimento manualmente"
-            className="inline-flex items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-3 text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] active:scale-[0.99]"
+            aria-label="Add food manually"
+            className="inline-flex items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-3 text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] active:scale-[0.99]"
           >
             <Plus className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Modais nativos <dialog> */}
+      {/* Native <dialog> modals */}
       <PhotoAnalyzerModal
         open={photoOpen}
         onClose={() => setPhotoOpen(false)}

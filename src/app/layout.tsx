@@ -11,13 +11,13 @@ const plusJakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Joule — Calorias & Amazfit Helio Strap",
+  title: "Joule — Calorie & Amazfit Helio Strap Tracker",
   description:
-    "PWA pessoal para registo de calorias por foto (IA), código de barras e sincronização com a Amazfit Helio Strap via Apple Health.",
+    "Personal calorie tracker PWA with AI photo estimation, barcode scanning, and Amazfit Helio Strap sync via Apple Health.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
+    statusBarStyle: "black-translucent",
     title: "Joule",
   },
   formatDetection: {
@@ -30,7 +30,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
-  themeColor: "#F7F8F5",
+  colorScheme: "dark",
+  themeColor: "#0A0E0C",
 };
 
 export default function RootLayout({
@@ -39,8 +40,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-PT" className={`${plusJakarta.variable} h-full antialiased`}>
-      <body className="min-h-full bg-[var(--bg-canvas)] text-[var(--ink-primary)] font-sans selection:bg-emerald-200 selection:text-emerald-950">
+    <html lang="en" className={`${plusJakarta.variable} h-full antialiased`}>
+      <body className="min-h-full bg-[var(--bg-canvas)] text-[var(--ink-primary)] font-sans selection:bg-emerald-500/30 selection:text-emerald-100">
         <SwRegister />
         {children}
       </body>

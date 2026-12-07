@@ -4,9 +4,10 @@ import type { BarcodeProduct } from "@/types/nutrition";
 interface OpenFoodFactsResponse {
   status?: number;
   product?: {
-    product_name_pt?: string;
+    product_name_en?: string;
     product_name?: string;
-    generic_name_pt?: string;
+    product_name_pt?: string;
+    generic_name_en?: string;
     generic_name?: string;
     brands?: string;
     image_front_small_url?: string;
@@ -51,13 +52,13 @@ export async function GET(
 
   if (cleanCode.length < 8 || cleanCode.length > 14) {
     return NextResponse.json(
-      { error: "Código de barras inválido. Deve ter entre 8 e 14 dígitos." },
+      { error: "Invalid barcode. Must be between 8 and 14 digits." },
       { status: 400 }
     );
   }
 
   try {
-    const url = `https://world.openfoodfacts.org/api/v2/product/${cleanCode}.json?fields=product_name,product_name_pt,generic_name,generic_name_pt,brands,image_front_small_url,image_url,serving_size,serving_quantity,nutriscore_grade,nutriments`;
+    const url = `https://world.openfoodfacts.org/api/v2/product/${cleanCode}.json?fields=product_name,product_name_en,product_name_pt,generic_name,generic_name_en,brands,image_front_small_url,image_url,serving_size,serving_quantity,nutriscore_grade,nutriments`;
 
     const res = await fetch(url, {
       headers: {
@@ -69,7 +70,7 @@ export async function GET(
 
     if (!res.ok) {
       return NextResponse.json(
-        { error: "Produto não encontrado na base Open Food Facts." },
+        { error: "Product not found in Open Food Facts." },
         { status: 404 }
       );
     }
@@ -77,7 +78,7 @@ export async function GET(
     const json = (await res.json()) as OpenFoodFactsResponse;
     if (json.status !== 1 || !json.product) {
       return NextResponse.json(
-        { error: "Produto não encontrado. Podes registá-lo manualmente ou pela foto do rótulo." },
+        { error: "Product not found. Log it manually or snap a photo of the nutrition label." },
         { status: 404 }
       );
     }
@@ -85,7 +86,6 @@ export async function GET(
     const p = json.product;
     const n = p.nutriments ?? {};
 
-    // Open Food Facts pode devolver energy-kcal_100g ou energy-kj_100g
     let kcal100 = toNum(n["energy-kcal_100g"]);
     if (kcal100 === 0 && n["energy-kj_100g"]) {
       kcal100 = Math.round(toNum(n["energy-kj_100g"]) / 4.184);
@@ -94,11 +94,12 @@ export async function GET(
     const product: BarcodeProduct = {
       barcode: cleanCode,
       name:
-        p.product_name_pt?.trim() ||
+        p.product_name_en?.trim() ||
         p.product_name?.trim() ||
-        p.generic_name_pt?.trim() ||
+        p.product_name_pt?.trim() ||
+        p.generic_name_en?.trim() ||
         p.generic_name?.trim() ||
-        `Produto ${cleanCode}`,
+        `Product ${cleanCode}`,
       brand: p.brands?.split(",")[0]?.trim() || null,
       image_url: p.image_front_small_url || p.image_url || null,
       serving_size_label: p.serving_size || null,
@@ -117,7 +118,7 @@ export async function GET(
   } catch (err) {
     console.error("[barcode] lookup failed:", err);
     return NextResponse.json(
-      { error: "Erro ao consultar Open Food Facts. Verifica a ligação à internet." },
+      { error: "Failed to reach Open Food Facts. Check your internet connection." },
       { status: 502 }
     );
   }

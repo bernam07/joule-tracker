@@ -82,9 +82,7 @@ export function PhotoAnalyzerModal({
       setImageBase64(compressed.base64);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Não foi possível preparar a fotografia."
+        err instanceof Error ? err.message : "Could not prepare the photo."
       );
     }
   };
@@ -107,7 +105,7 @@ export function PhotoAnalyzerModal({
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Falha ao analisar a fotografia.");
+        setError(data.error || "Failed to analyze photo.");
         return;
       }
 
@@ -130,7 +128,7 @@ export function PhotoAnalyzerModal({
         }))
       );
     } catch {
-      setError("Sem ligação ao servidor para analisar a fotografia.");
+      setError("Could not reach the server to analyze this photo.");
     } finally {
       setAnalyzing(false);
     }
@@ -184,9 +182,7 @@ export function PhotoAnalyzerModal({
       );
       handleClose();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Erro ao guardar a refeição."
-      );
+      setError(err instanceof Error ? err.message : "Failed to save meal.");
     } finally {
       setSaving(false);
     }
@@ -198,8 +194,8 @@ export function PhotoAnalyzerModal({
     <ModalSheet
       open={open}
       onClose={handleClose}
-      title="Analisar refeição por foto"
-      subtitle="Identificação automática de alimentos, porções e macros com IA"
+      title="Analyze meal from photo"
+      subtitle="Automatic food, portion, and macro estimation with AI"
     >
       <div className="space-y-4">
         <input
@@ -220,39 +216,39 @@ export function PhotoAnalyzerModal({
 
         {!previewUrl ? (
           <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center">
-            <p className="text-sm font-medium text-[var(--ink-primary)]">
-              Fotografa o prato de cima com boa luz
+            <p className="text-sm font-semibold text-[var(--ink-primary)]">
+              Shoot the plate from above in good lighting
             </p>
             <p className="mt-1 text-xs text-[var(--ink-muted)]">
-              A foto é comprimida no teu iPhone antes de ser analisada.
+              Photos are compressed on your phone before analysis.
             </p>
             <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
               <button
                 type="button"
                 autoFocus
                 onClick={() => cameraInputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1e3328]"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-sm font-bold text-[var(--bg-canvas)] hover:bg-white"
               >
                 <Camera className="h-4 w-4" aria-hidden="true" />
-                Abrir câmara
+                Open camera
               </button>
               <button
                 type="button"
                 onClick={() => galleryInputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 text-sm font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 py-2.5 text-sm font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
               >
                 <ImagePlus className="h-4 w-4" aria-hidden="true" />
-                Escolher foto
+                Choose photo
               </button>
             </div>
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="relative overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-black/5">
+            <div className="relative overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-black">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={previewUrl}
-                alt="Pré-visualização da refeição"
+                alt="Meal preview"
                 className="max-h-56 w-full object-cover"
               />
               <button
@@ -263,9 +259,9 @@ export function PhotoAnalyzerModal({
                   setItems([]);
                   setSummary(null);
                 }}
-                className="absolute right-2.5 top-2.5 rounded-full bg-[var(--ink-primary)]/85 px-3 py-1 text-xs font-semibold text-white"
+                className="absolute right-2.5 top-2.5 rounded-full border border-white/15 bg-black/75 px-3 py-1 text-xs font-semibold text-white backdrop-blur-xs"
               >
-                Trocar foto
+                Retake
               </button>
             </div>
 
@@ -276,17 +272,17 @@ export function PhotoAnalyzerModal({
                     htmlFor="photo-context-note"
                     className="block text-xs font-semibold text-[var(--ink-primary)]"
                   >
-                    Nota opcional para maior precisão
+                    Optional note for better accuracy
                   </label>
                   <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-                    Indica molhos, azeite ou ingredientes escondidos (ex: cozinhado com 1 colher de azeite).
+                    Mention sauces, cooking oils, or hidden ingredients (e.g. cooked with 1 tbsp olive oil).
                   </p>
                   <input
                     id="photo-context-note"
                     type="text"
                     value={contextNote}
                     onChange={(e) => setContextNote(e.target.value)}
-                    placeholder="Ex: frango grelhado com arroz basmati, sem molho"
+                    placeholder="e.g. grilled chicken with basmati rice, no dressing"
                     className="joule-input mt-1.5"
                   />
                 </div>
@@ -295,17 +291,17 @@ export function PhotoAnalyzerModal({
                   type="button"
                   disabled={analyzing}
                   onClick={runAnalysis}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-vital)] px-4 py-3 text-sm font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-vital)] px-4 py-3 text-sm font-bold text-[var(--accent-vital-ink)] hover:bg-emerald-400 disabled:opacity-60"
                 >
                   {analyzing ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      A estimar porções e calorias...
+                      Estimating portions and calories...
                     </>
                   ) : (
                     <>
                       <Sparkles className="h-4 w-4" aria-hidden="true" />
-                      Estimar calorias com IA
+                      Estimate calories with AI
                     </>
                   )}
                 </button>
@@ -317,7 +313,7 @@ export function PhotoAnalyzerModal({
         {error && (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-[var(--error-bg)] px-3.5 py-2.5 text-sm text-[var(--error-ink)]"
+            className="rounded-xl border border-[var(--error-border)] bg-[var(--error-bg)] px-3.5 py-2.5 text-sm text-[var(--error-ink)]"
           >
             {error}
           </div>
@@ -331,7 +327,7 @@ export function PhotoAnalyzerModal({
                   {summary}
                 </p>
                 <p className="text-xs text-[var(--ink-muted)]">
-                  Ajusta as gramas se quiseres afinar o total antes de guardar.
+                  Fine-tune gram weights before saving.
                   {modelMeta ? ` (${modelMeta})` : ""}
                 </p>
               </div>
@@ -360,8 +356,8 @@ export function PhotoAnalyzerModal({
                     <button
                       type="button"
                       onClick={() => removeItem(idx)}
-                      aria-label={`Remover ${item.name}`}
-                      className="rounded-lg p-1.5 text-[var(--ink-muted)] hover:bg-red-50 hover:text-[var(--error-ink)]"
+                      aria-label={`Remove ${item.name}`}
+                      className="rounded-lg p-1.5 text-[var(--ink-muted)] hover:bg-red-500/15 hover:text-[var(--error-ink)]"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -369,7 +365,7 @@ export function PhotoAnalyzerModal({
 
                   <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
                     <label className="inline-flex items-center gap-1.5 font-medium text-[var(--ink-muted)]">
-                      Porção:
+                      Portion:
                       <input
                         type="number"
                         min={5}
@@ -388,8 +384,8 @@ export function PhotoAnalyzerModal({
                         {item.calories} kcal
                       </span>
                       <span>P {item.protein_g}g</span>
-                      <span>H {item.carbs_g}g</span>
-                      <span>G {item.fat_g}g</span>
+                      <span>C {item.carbs_g}g</span>
+                      <span>F {item.fat_g}g</span>
                     </div>
                   </div>
                 </div>
@@ -401,7 +397,7 @@ export function PhotoAnalyzerModal({
                 htmlFor="photo-meal-type"
                 className="block text-xs font-semibold text-[var(--ink-primary)]"
               >
-                Guardar em
+                Save to
               </label>
               <select
                 id="photo-meal-type"
@@ -421,11 +417,9 @@ export function PhotoAnalyzerModal({
               type="button"
               disabled={saving}
               onClick={handleSave}
-              className="w-full rounded-xl bg-[var(--ink-primary)] px-4 py-3 text-sm font-bold text-white hover:bg-[#1e3328] disabled:opacity-60"
+              className="w-full rounded-xl bg-[var(--ink-primary)] px-4 py-3 text-sm font-bold text-[var(--bg-canvas)] hover:bg-white disabled:opacity-60"
             >
-              {saving
-                ? "A guardar..."
-                : `Guardar refeição (${totalKcal} kcal)`}
+              {saving ? "Saving..." : `Save meal (${totalKcal} kcal)`}
             </button>
           </div>
         )}

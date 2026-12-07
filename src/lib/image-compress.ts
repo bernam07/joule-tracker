@@ -13,7 +13,7 @@ export async function compressImageToBase64(
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const image = new Image();
       image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error("Não foi possível ler a imagem."));
+      image.onerror = () => reject(new Error("Could not read image file."));
       image.src = objectUrl;
     });
 
@@ -26,7 +26,7 @@ export async function compressImageToBase64(
     canvas.height = height;
 
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas indisponível neste browser.");
+    if (!ctx) throw new Error("Canvas is unavailable in this browser.");
 
     ctx.drawImage(img, 0, 0, width, height);
     const dataUrl = canvas.toDataURL("image/jpeg", quality);

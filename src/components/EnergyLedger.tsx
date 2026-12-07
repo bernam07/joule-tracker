@@ -50,19 +50,19 @@ export function EnergyLedger({
 
   const macros = [
     {
-      label: "Proteína",
+      label: "Protein",
       value: consumedProtein,
       goal: profile.protein_goal_g,
       color: "var(--macro-protein)",
     },
     {
-      label: "Hidratos",
+      label: "Carbs",
       value: consumedCarbs,
       goal: profile.carbs_goal_g,
       color: "var(--macro-carbs)",
     },
     {
-      label: "Gordura",
+      label: "Fat",
       value: consumedFat,
       goal: profile.fat_goal_g,
       color: "var(--macro-fat)",
@@ -71,21 +71,21 @@ export function EnergyLedger({
 
   return (
     <section
-      aria-label="Balanço energético do dia"
+      aria-label="Daily energy balance"
       className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
     >
-      {/* Topo do balanço: Ingerido vs Restante */}
+      {/* Top balance: Consumed vs Remaining */}
       <div className="flex items-end justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-[var(--ink-muted)]">
-            Consumido hoje
+            Consumed today
           </p>
           <div className="mt-1 flex items-baseline gap-2 tabular-nums">
             <span className="text-4xl font-extrabold tracking-tight text-[var(--ink-primary)]">
-              {consumedKcal.toLocaleString("pt-PT")}
+              {consumedKcal.toLocaleString("en-US")}
             </span>
             <span className="text-sm font-semibold text-[var(--ink-muted)]">
-              / {effectiveBudget.toLocaleString("pt-PT")} kcal
+              / {effectiveBudget.toLocaleString("en-US")} kcal
             </span>
           </div>
         </div>
@@ -99,32 +99,32 @@ export function EnergyLedger({
             }`}
           >
             {isOver
-              ? `+${Math.abs(remaining).toLocaleString("pt-PT")} kcal acima`
-              : `Restam ${remaining.toLocaleString("pt-PT")} kcal`}
+              ? `+${Math.abs(remaining).toLocaleString("en-US")} kcal over`
+              : `${remaining.toLocaleString("en-US")} kcal left`}
           </span>
         </div>
       </div>
 
-      {/* Barra de Equilíbrio Energético (Centro visual da app) */}
+      {/* Daily Energy Equilibrium Bar */}
       <div className="mt-4">
         <div
           className="relative h-3.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
           role="progressbar"
-          aria-label="Progresso calórico diário"
+          aria-label="Daily calorie progress"
           aria-valuenow={consumedKcal}
           aria-valuemin={0}
           aria-valuemax={effectiveBudget}
         >
-          {/* Zona extra desbloqueada pelas calorias ativas da Helio Strap */}
+          {/* Extra allowance unlocked by Helio Strap active calories */}
           {profile.add_active_calories && activeKcal > 0 && (
             <div
-              className="absolute inset-y-0 right-0 bg-[#FED7AA]/75"
+              className="absolute inset-y-0 right-0 bg-orange-400/25"
               style={{ width: `${Math.max(0, 100 - baseSharePct)}%` }}
-              title={`+${activeKcal} kcal ativas da Helio Strap`}
+              title={`+${activeKcal} active kcal from Helio Strap`}
             />
           )}
 
-          {/* Progresso ingerido */}
+          {/* Consumed fill */}
           <div
             className="relative h-full rounded-full transition-[width] duration-300"
             style={{
@@ -135,10 +135,10 @@ export function EnergyLedger({
             }}
           />
 
-          {/* Marcador da meta base quando há bónus Helio */}
+          {/* Base target marker when active bonus is added */}
           {profile.add_active_calories && activeKcal > 0 && (
             <div
-              className="absolute inset-y-0 w-0.5 bg-[var(--ink-primary)]/40"
+              className="absolute inset-y-0 w-0.5 bg-white/45"
               style={{ left: `${baseSharePct}%` }}
               aria-hidden="true"
             />
@@ -147,26 +147,26 @@ export function EnergyLedger({
 
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)] tabular-nums">
           <span>
-            Meta base {profile.daily_calorie_goal.toLocaleString("pt-PT")} kcal
+            Base goal {profile.daily_calorie_goal.toLocaleString("en-US")} kcal
           </span>
           {activeKcal > 0 ? (
             <span className="font-semibold text-[var(--accent-burn)]">
-              +{activeKcal.toLocaleString("pt-PT")} kcal ativas Helio Strap
-              {!profile.add_active_calories ? " (não somadas)" : ""}
+              +{activeKcal.toLocaleString("en-US")} active kcal (Helio Strap)
+              {!profile.add_active_calories ? " · excluded" : ""}
             </span>
           ) : (
             <button
               type="button"
               onClick={onOpenHelioTab}
-              className="font-semibold text-[var(--accent-vital)] underline decoration-emerald-700/40 underline-offset-2 hover:text-emerald-900"
+              className="font-semibold text-[var(--accent-vital)] underline decoration-emerald-500/40 underline-offset-2 hover:text-emerald-300"
             >
-              Ligar Helio Strap (Apple Health)
+              Connect Helio Strap (Apple Health)
             </button>
           )}
         </div>
       </div>
 
-      {/* Faixa dos 3 macronutrientes */}
+      {/* 3-column macro strip */}
       <div className="mt-5 grid grid-cols-3 gap-3 border-t border-[var(--border-hairline)] pt-4">
         {macros.map((m) => {
           const pct = m.goal > 0 ? Math.min(100, (m.value / m.goal) * 100) : 0;
@@ -191,7 +191,7 @@ export function EnergyLedger({
         })}
       </div>
 
-      {/* Pulso Amazfit Helio Strap (dados sincronizados) */}
+      {/* Amazfit Helio Strap activity strip */}
       {health && (
         <div className="mt-4 rounded-2xl bg-[var(--bg-subtle)] px-3.5 py-3">
           <div className="flex items-center justify-between gap-2">
@@ -204,23 +204,23 @@ export function EnergyLedger({
               onClick={onOpenHelioTab}
               className="text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
             >
-              Detalhes
+              Details
             </button>
           </div>
           <div className="mt-2 grid grid-cols-4 gap-2 text-xs tabular-nums">
             <div className="flex flex-col">
               <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
                 <Footprints className="h-3 w-3" aria-hidden="true" />
-                Passos
+                Steps
               </span>
               <span className="mt-0.5 font-bold text-[var(--ink-primary)]">
-                {health.steps.toLocaleString("pt-PT")}
+                {health.steps.toLocaleString("en-US")}
               </span>
             </div>
             <div className="flex flex-col">
               <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
                 <Flame className="h-3 w-3" aria-hidden="true" />
-                Ativas
+                Active
               </span>
               <span className="mt-0.5 font-bold text-[var(--ink-primary)]">
                 {health.active_calories} kcal
@@ -229,7 +229,7 @@ export function EnergyLedger({
             <div className="flex flex-col">
               <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
                 <Moon className="h-3 w-3" aria-hidden="true" />
-                Sono
+                Sleep
               </span>
               <span className="mt-0.5 font-bold text-[var(--ink-primary)]">
                 {formatSleepMinutes(health.sleep_minutes)}
@@ -238,7 +238,7 @@ export function EnergyLedger({
             <div className="flex flex-col">
               <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
                 <Heart className="h-3 w-3" aria-hidden="true" />
-                FC Rep.
+                RHR
               </span>
               <span className="mt-0.5 font-bold text-[var(--ink-primary)]">
                 {health.resting_hr ? `${health.resting_hr} bpm` : "—"}

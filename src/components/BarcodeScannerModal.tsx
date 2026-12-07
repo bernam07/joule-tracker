@@ -45,7 +45,7 @@ export function BarcodeScannerModal({
         await scannerRef.current.stop();
         scannerRef.current.clear();
       } catch {
-        // já parado
+        // already stopped
       }
       scannerRef.current = null;
     }
@@ -72,7 +72,7 @@ export function BarcodeScannerModal({
   const lookupBarcode = async (code: string) => {
     const clean = code.replace(/\D/g, "");
     if (clean.length < 8) {
-      setError("Introduz um código de barras válido (8 a 14 dígitos).");
+      setError("Enter a valid barcode (8 to 14 digits).");
       return;
     }
 
@@ -84,7 +84,7 @@ export function BarcodeScannerModal({
       const res = await fetch(`/api/barcode/${encodeURIComponent(clean)}`);
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Produto não encontrado.");
+        setError(data.error || "Product not found.");
         return;
       }
       const found = data as BarcodeProduct;
@@ -92,7 +92,7 @@ export function BarcodeScannerModal({
       setGrams(found.serving_grams || 100);
       setManualCode(clean);
     } catch {
-      setError("Não foi possível consultar o código de barras agora.");
+      setError("Could not look up that barcode right now.");
     } finally {
       setLoading(false);
     }
@@ -108,7 +108,6 @@ export function BarcodeScannerModal({
         "html5-qrcode"
       );
 
-      // Aguarda o container estar montado no DOM
       await new Promise((r) => setTimeout(r, 60));
 
       const qr = new Html5Qrcode(`barcode-reader-${scannerId}`, {
@@ -136,15 +135,15 @@ export function BarcodeScannerModal({
           void lookupBarcode(decodedText);
         },
         () => {
-          // frame sem código detetado — ignorar
+          // frame without barcode — ignore
         }
       );
     } catch (err) {
       setScanning(false);
       setError(
         err instanceof Error && err.message.includes("NotAllowedError")
-          ? "Permissão da câmara recusada. Permite o acesso à câmara nas definições do Safari."
-          : "Não foi possível abrir a câmara. Em HTTPS/iPhone verifica a permissão ou escreve o código abaixo."
+          ? "Camera permission denied. Allow camera access in Safari settings."
+          : "Could not start the camera. Check permissions or type the barcode below."
       );
     }
   };
@@ -184,12 +183,12 @@ export function BarcodeScannerModal({
         fiber_g: computedFiber,
         ai_confidence: null,
         notes: product.serving_size_label
-          ? `Porção embalagem: ${product.serving_size_label}`
+          ? `Package serving: ${product.serving_size_label}`
           : null,
       });
       handleClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erro ao guardar o alimento.");
+      setError(err instanceof Error ? err.message : "Failed to save item.");
     } finally {
       setSaving(false);
     }
@@ -199,11 +198,11 @@ export function BarcodeScannerModal({
     <ModalSheet
       open={open}
       onClose={handleClose}
-      title="Ler código de barras"
-      subtitle="Consulta direta à base nutricional Open Food Facts"
+      title="Scan barcode"
+      subtitle="Live lookup via Open Food Facts"
     >
       <div className="space-y-4">
-        {/* Câmara scanner */}
+        {/* Camera scanner */}
         <div className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
           {scanning ? (
             <div className="relative">
@@ -214,32 +213,32 @@ export function BarcodeScannerModal({
               <button
                 type="button"
                 onClick={() => void stopCamera()}
-                className="absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-[var(--ink-primary)]/90 px-4 py-2 text-xs font-semibold text-white"
+                className="absolute bottom-3 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/15 bg-black/80 px-4 py-2 text-xs font-semibold text-white"
               >
                 <StopCircle className="h-4 w-4" aria-hidden="true" />
-                Parar câmara
+                Stop camera
               </button>
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center p-5 text-center">
               <Barcode className="h-8 w-8 text-[var(--ink-muted)]" aria-hidden="true" />
               <p className="mt-2 text-sm font-medium text-[var(--ink-primary)]">
-                Aponta a câmara para o código EAN na embalagem
+                Point your camera at the product barcode
               </p>
               <button
                 type="button"
                 autoFocus
                 onClick={() => void startCamera()}
-                className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1e3328]"
+                className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-sm font-bold text-[var(--bg-canvas)] hover:bg-white"
               >
                 <Camera className="h-4 w-4" aria-hidden="true" />
-                Ativar leitor de câmara
+                Start barcode scanner
               </button>
             </div>
           )}
         </div>
 
-        {/* Pesquisa manual por código */}
+        {/* Manual barcode lookup */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -251,7 +250,7 @@ export function BarcodeScannerModal({
             htmlFor="manual-barcode"
             className="block text-xs font-semibold text-[var(--ink-primary)]"
           >
-            Ou escreve o código de barras manualmente
+            Or enter barcode manually
           </label>
           <div className="flex gap-2">
             <input
@@ -261,37 +260,37 @@ export function BarcodeScannerModal({
               pattern="[0-9]{8,14}"
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
-              placeholder="Ex: 5601012001013"
+              placeholder="e.g. 5601012001013"
               className="joule-input flex-1 tabular-nums"
             />
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-vital)] px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-vital)] px-4 py-2.5 text-sm font-bold text-[var(--accent-vital-ink)] hover:bg-emerald-400 disabled:opacity-60"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
               ) : (
                 <Search className="h-4 w-4" aria-hidden="true" />
               )}
-              Procurar
+              Search
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-[var(--ink-muted)]">
-            <span>Testar rapidamente:</span>
+            <span>Quick test:</span>
             <button
               type="button"
               onClick={() => void lookupBarcode("3017620422003")}
-              className="rounded-lg bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--ink-primary)] hover:bg-[#E2E7DE]"
+              className="rounded-lg bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
             >
               Nutella (EAN)
             </button>
             <button
               type="button"
               onClick={() => void lookupBarcode("5601009920013")}
-              className="rounded-lg bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--ink-primary)] hover:bg-[#E2E7DE]"
+              className="rounded-lg bg-[var(--bg-subtle)] px-2 py-0.5 font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
             >
-              Produto PT
+              EU Product
             </button>
           </div>
         </form>
@@ -299,13 +298,13 @@ export function BarcodeScannerModal({
         {error && (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-[var(--error-bg)] px-3.5 py-2.5 text-sm text-[var(--error-ink)]"
+            className="rounded-xl border border-[var(--error-border)] bg-[var(--error-bg)] px-3.5 py-2.5 text-sm text-[var(--error-ink)]"
           >
             {error}
           </div>
         )}
 
-        {/* Produto encontrado */}
+        {/* Found product */}
         {product && (
           <div className="space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
             <div className="flex items-start gap-3">
@@ -314,7 +313,7 @@ export function BarcodeScannerModal({
                 <img
                   src={product.image_url}
                   alt={product.name}
-                  className="h-14 w-14 shrink-0 rounded-xl border border-[var(--border-hairline)] bg-white object-contain p-1"
+                  className="h-14 w-14 shrink-0 rounded-xl border border-[var(--border-hairline)] bg-white/95 object-contain p-1"
                 />
               )}
               <div className="min-w-0 flex-1">
@@ -322,7 +321,7 @@ export function BarcodeScannerModal({
                   {product.name}
                 </p>
                 <p className="text-xs text-[var(--ink-muted)]">
-                  {product.brand || "Sem marca"} · {product.per_100g.calories} kcal / 100g
+                  {product.brand || "Unbranded"} · {product.per_100g.calories} kcal / 100g
                   {product.nutriscore ? ` · Nutri-Score ${product.nutriscore}` : ""}
                 </p>
               </div>
@@ -334,7 +333,7 @@ export function BarcodeScannerModal({
                   htmlFor="barcode-grams"
                   className="block text-xs font-semibold text-[var(--ink-primary)]"
                 >
-                  Quantidade consumida (g/ml)
+                  Amount (g / ml)
                 </label>
                 <input
                   id="barcode-grams"
@@ -353,7 +352,7 @@ export function BarcodeScannerModal({
                   htmlFor="barcode-meal-type"
                   className="block text-xs font-semibold text-[var(--ink-primary)]"
                 >
-                  Refeição
+                  Meal
                 </label>
                 <select
                   id="barcode-meal-type"
@@ -372,25 +371,25 @@ export function BarcodeScannerModal({
 
             <div className="grid grid-cols-4 gap-2 rounded-xl bg-[var(--bg-surface)] p-3 text-center text-xs tabular-nums">
               <div>
-                <span className="block text-[var(--ink-muted)]">Calorias</span>
+                <span className="block text-[var(--ink-muted)]">Calories</span>
                 <strong className="text-sm font-extrabold text-[var(--ink-primary)]">
                   {computedKcal}
                 </strong>
               </div>
               <div>
-                <span className="block text-[var(--ink-muted)]">Proteína</span>
+                <span className="block text-[var(--ink-muted)]">Protein</span>
                 <strong className="text-sm font-bold text-[var(--macro-protein)]">
                   {computedProtein}g
                 </strong>
               </div>
               <div>
-                <span className="block text-[var(--ink-muted)]">Hidratos</span>
+                <span className="block text-[var(--ink-muted)]">Carbs</span>
                 <strong className="text-sm font-bold text-[var(--macro-carbs)]">
                   {computedCarbs}g
                 </strong>
               </div>
               <div>
-                <span className="block text-[var(--ink-muted)]">Gordura</span>
+                <span className="block text-[var(--ink-muted)]">Fat</span>
                 <strong className="text-sm font-bold text-[var(--macro-fat)]">
                   {computedFat}g
                 </strong>
@@ -401,9 +400,9 @@ export function BarcodeScannerModal({
               type="button"
               disabled={saving}
               onClick={handleSave}
-              className="w-full rounded-xl bg-[var(--ink-primary)] px-4 py-3 text-sm font-bold text-white hover:bg-[#1e3328] disabled:opacity-60"
+              className="w-full rounded-xl bg-[var(--ink-primary)] px-4 py-3 text-sm font-bold text-[var(--bg-canvas)] hover:bg-white disabled:opacity-60"
             >
-              {saving ? "A guardar..." : `Adicionar (${computedKcal} kcal)`}
+              {saving ? "Saving..." : `Add item (${computedKcal} kcal)`}
             </button>
           </div>
         )}

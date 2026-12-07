@@ -64,7 +64,7 @@ export function HelioSyncPanel({
       setCopiedField(label);
       setTimeout(() => setCopiedField(null), 1800);
     } catch {
-      setError("Não foi possível copiar automaticamente.");
+      setError("Could not copy to clipboard.");
     }
   };
 
@@ -96,7 +96,7 @@ export function HelioSyncPanel({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "O teste do webhook falhou.");
+        setError(data.error || "Webhook test failed.");
         return;
       }
       if (data.metrics) {
@@ -104,10 +104,10 @@ export function HelioSyncPanel({
       }
       await onRefresh();
       setFeedback(
-        "Sincronização de teste recebida (+420 kcal ativas, 8 650 passos, 7h24 sono)."
+        "Test sync received (+420 active kcal, 8,650 steps, 7h 24m sleep)."
       );
     } catch {
-      setError("Erro de rede ao testar o endpoint de sincronização.");
+      setError("Network error while testing the sync endpoint.");
     } finally {
       setTesting(false);
     }
@@ -126,17 +126,15 @@ export function HelioSyncPanel({
       const parsed = parseZeppCsv(text);
       if (parsed.length === 0) {
         setError(
-          "Não foram encontradas linhas válidas neste CSV. Usa um ficheiro ACTIVITY_*.csv ou SLEEP_*.csv exportado pela app Zepp."
+          "No valid rows found in this CSV. Upload an ACTIVITY_*.csv or SLEEP_*.csv exported from the Zepp app."
         );
         return;
       }
       const count = await onImportBulkHealth(parsed);
       await onRefresh();
-      setFeedback(
-        `Importados ${count} dia(s) de histórico a partir do CSV da Zepp.`
-      );
+      setFeedback(`Imported ${count} day(s) of history from Zepp CSV.`);
     } catch {
-      setError("Não foi possível ler o ficheiro CSV.");
+      setError("Could not read the CSV file.");
     }
   };
 
@@ -161,12 +159,12 @@ export function HelioSyncPanel({
       source: "manual",
       synced_at: new Date().toISOString(),
     });
-    setFeedback("Métricas do dia atualizadas.");
+    setFeedback("Daily metrics updated.");
   };
 
   return (
     <div className="space-y-4">
-      {/* Resumo atual da pulseira */}
+      {/* Current strap summary */}
       <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -175,29 +173,29 @@ export function HelioSyncPanel({
             </h2>
             <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
               {health
-                ? `Última atualização via ${
+                ? `Last updated via ${
                     health.source === "apple_health_shortcut"
-                      ? "Atalho Apple Health"
+                      ? "Apple Health Shortcut"
                       : health.source === "health_auto_export"
                         ? "Health Auto Export"
                         : health.source === "zepp_csv"
-                          ? "CSV Zepp"
-                          : "registo manual"
+                          ? "Zepp CSV"
+                          : "manual entry"
                   }`
-                : "Sem dados sincronizados para este dia"}
+                : "No synced data for this date yet"}
             </p>
           </div>
           <button
             type="button"
             disabled={testing}
             onClick={() => void runWebhookTest()}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-vital-soft)] px-3 py-2 text-xs font-bold text-[var(--accent-vital)] hover:bg-emerald-200/70 disabled:opacity-60"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-vital-soft)] px-3 py-2 text-xs font-bold text-[var(--accent-vital)] hover:bg-emerald-500/25 disabled:opacity-60"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${testing ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
-            Simular sync
+            Test sync
           </button>
         </div>
 
@@ -205,7 +203,7 @@ export function HelioSyncPanel({
           <div className="rounded-2xl bg-[var(--bg-canvas)] p-3 tabular-nums">
             <span className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
               <Flame className="h-3.5 w-3.5 text-[var(--accent-burn)]" aria-hidden="true" />
-              Calorias ativas
+              Active kcal
             </span>
             <p className="mt-1 text-xl font-extrabold text-[var(--ink-primary)]">
               {health?.active_calories ?? 0}
@@ -218,17 +216,17 @@ export function HelioSyncPanel({
           <div className="rounded-2xl bg-[var(--bg-canvas)] p-3 tabular-nums">
             <span className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
               <Footprints className="h-3.5 w-3.5 text-[var(--accent-vital)]" aria-hidden="true" />
-              Passos
+              Steps
             </span>
             <p className="mt-1 text-xl font-extrabold text-[var(--ink-primary)]">
-              {(health?.steps ?? 0).toLocaleString("pt-PT")}
+              {(health?.steps ?? 0).toLocaleString("en-US")}
             </p>
           </div>
 
           <div className="rounded-2xl bg-[var(--bg-canvas)] p-3 tabular-nums">
             <span className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
-              <Moon className="h-3.5 w-3.5 text-indigo-700" aria-hidden="true" />
-              Sono
+              <Moon className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
+              Sleep
             </span>
             <p className="mt-1 text-xl font-extrabold text-[var(--ink-primary)]">
               {formatSleepMinutes(health?.sleep_minutes)}
@@ -237,8 +235,8 @@ export function HelioSyncPanel({
 
           <div className="rounded-2xl bg-[var(--bg-canvas)] p-3 tabular-nums">
             <span className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
-              <Heart className="h-3.5 w-3.5 text-rose-700" aria-hidden="true" />
-              FC / HRV
+              <Heart className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+              RHR / HRV
             </span>
             <p className="mt-1 text-xl font-extrabold text-[var(--ink-primary)]">
               {health?.resting_hr ? `${health.resting_hr}` : "—"}
@@ -259,56 +257,56 @@ export function HelioSyncPanel({
         {error && (
           <div
             role="alert"
-            className="mt-3 rounded-xl border border-red-200 bg-[var(--error-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--error-ink)]"
+            className="mt-3 rounded-xl border border-[var(--error-border)] bg-[var(--error-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--error-ink)]"
           >
             {error}
           </div>
         )}
       </section>
 
-      {/* Guia de ligação iPhone: Zepp -> Apple Health -> Atalhos iOS */}
+      {/* iPhone sync guide: Zepp -> Apple Health -> iOS Shortcuts */}
       <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
         <div className="flex items-center gap-2">
           <Smartphone className="h-4 w-4 text-[var(--accent-vital)]" aria-hidden="true" />
           <h2 className="text-base font-bold text-[var(--ink-primary)]">
-            Sincronização automática no iPhone
+            Automatic iPhone sync
           </h2>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
-          Como a Zepp não tem API pública, a ponte mais fiável e gratuita no iPhone é{" "}
+          Zepp does not expose a public REST API, so the cleanest free bridge on iPhone is{" "}
           <strong className="text-[var(--ink-primary)]">
-            Amazfit Helio Strap → App Zepp → Apple Health → Atalhos iOS
+            Amazfit Helio Strap → Zepp App → Apple Health → iOS Shortcuts
           </strong>{" "}
-          (ou a app <em>Health Auto Export</em>).
+          (or the <em>Health Auto Export</em> app).
           {mode === "local" && (
             <>
               {" "}
-              Em modo local podes testar já aqui; para receber do iPhone em qualquer lugar, publica no Vercel com o Supabase ligado.
+              Sign in under Settings with Supabase connected to generate your cloud webhook token.
             </>
           )}
         </p>
 
-        {/* Credenciais do endpoint */}
+        {/* Webhook credentials */}
         <div className="mt-4 space-y-2.5">
           <div className="rounded-2xl bg-[var(--bg-canvas)] p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[var(--ink-muted)]">
-                URL de destino (POST)
+                Webhook URL (POST)
               </span>
               <button
                 type="button"
                 onClick={() => void copyText("url", webhookUrl)}
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-primary)] border border-[var(--border-hairline)]"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
               >
                 {copiedField === "url" ? (
                   <>
                     <Check className="h-3 w-3 text-[var(--accent-vital)]" />
-                    Copiado
+                    Copied
                   </>
                 ) : (
                   <>
                     <Copy className="h-3 w-3" />
-                    Copiar
+                    Copy
                   </>
                 )}
               </button>
@@ -321,22 +319,22 @@ export function HelioSyncPanel({
           <div className="rounded-2xl bg-[var(--bg-canvas)] p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[var(--ink-muted)]">
-                Cabeçalho X-Webhook-Token
+                Header: X-Webhook-Token
               </span>
               <button
                 type="button"
                 onClick={() => void copyText("token", profile.webhook_token)}
-                className="inline-flex items-center gap-1 rounded-lg bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-primary)] border border-[var(--border-hairline)]"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
               >
                 {copiedField === "token" ? (
                   <>
                     <Check className="h-3 w-3 text-[var(--accent-vital)]" />
-                    Copiado
+                    Copied
                   </>
                 ) : (
                   <>
                     <Copy className="h-3 w-3" />
-                    Copiar
+                    Copy
                   </>
                 )}
               </button>
@@ -347,37 +345,37 @@ export function HelioSyncPanel({
           </div>
         </div>
 
-        {/* Passos claros e reais */}
+        {/* Setup steps */}
         <ol className="mt-4 space-y-2.5 text-xs leading-relaxed text-[var(--ink-primary)]">
           <li className="flex gap-2.5">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--ink-primary)] text-[11px] font-bold text-white">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--ink-primary)] text-[11px] font-bold text-[var(--bg-canvas)]">
               1
             </span>
             <span>
-              Na app <strong>Zepp</strong>: abre <em>Perfil → Adicionar contas → Apple Saúde</em> e ativa a escrita de Energia Ativa, Passos, Sono e Frequência Cardíaca.
+              In the <strong>Zepp</strong> app: go to <em>Profile → Add accounts → Apple Health</em> and enable writing Active Energy, Steps, Sleep, and Heart Rate.
             </span>
           </li>
           <li className="flex gap-2.5">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--ink-primary)] text-[11px] font-bold text-white">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--ink-primary)] text-[11px] font-bold text-[var(--bg-canvas)]">
               2
             </span>
             <span>
-              Na app <strong>Atalhos (Shortcuts)</strong> do iPhone: cria um atalho com ações <em>Encontrar amostras de Saúde</em> (Energia Ativa, Passos, Sono de hoje) e envia-as via <em>Obter conteúdo de URL</em> (método <strong>POST</strong>, corpo JSON) para o URL acima com o cabeçalho <code>X-Webhook-Token</code>.
+              In Apple <strong>Shortcuts</strong>: create a shortcut using <em>Find Health Samples</em> (today&apos;s Active Energy, Steps, Sleep) and send them with <em>Get Contents of URL</em> (<strong>POST</strong>, JSON body) to the URL above with header <code>X-Webhook-Token</code>.
             </span>
           </li>
           <li className="flex gap-2.5">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--ink-primary)] text-[11px] font-bold text-white">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--ink-primary)] text-[11px] font-bold text-[var(--bg-canvas)]">
               3
             </span>
             <span>
-              No separador <strong>Automação</strong> dos Atalhos, agenda esse atalho para correr automaticamente (ex: às 13h, 19h e 22h, com &ldquo;Executar imediatamente&rdquo;). Também aceita payloads diretos da app <em>Health Auto Export</em>.
+              In the <strong>Automation</strong> tab, schedule that shortcut to run automatically (e.g. 1 PM, 7 PM, and 10 PM with &ldquo;Run Immediately&rdquo;). Payloads from <em>Health Auto Export</em> are also supported natively.
             </span>
           </li>
         </ol>
 
         <details className="mt-3 rounded-2xl bg-[var(--bg-canvas)] p-3 text-xs">
           <summary className="cursor-pointer font-semibold text-[var(--ink-primary)]">
-            Ver exemplo do JSON aceite pelo endpoint
+            View accepted JSON payload example
           </summary>
           <pre className="mt-2 overflow-x-auto text-[11px] leading-relaxed text-[var(--ink-muted)]">
             {samplePayload}
@@ -385,15 +383,15 @@ export function HelioSyncPanel({
         </details>
       </section>
 
-      {/* Alternativas: Importação CSV Zepp + edição manual */}
-      <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
+      {/* Zepp CSV import + manual override */}
+      <section className="space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-bold text-[var(--ink-primary)]">
-              Importar CSV exportado da Zepp
+              Import Zepp CSV export
             </h2>
             <p className="text-xs text-[var(--ink-muted)]">
-              Perfil → Definições → Privacidade → Exportar Dados (ACTIVITY_*.csv)
+              Profile → Settings → Privacy → Export Data (ACTIVITY_*.csv)
             </p>
           </div>
           <input
@@ -406,10 +404,10 @@ export function HelioSyncPanel({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
           >
             <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
-            Carregar CSV
+            Upload CSV
           </button>
         </div>
 
@@ -419,7 +417,7 @@ export function HelioSyncPanel({
         >
           <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)]">
             <Activity className="h-3.5 w-3.5 text-[var(--accent-burn)]" aria-hidden="true" />
-            Ajustar manualmente métricas de {selectedDate}
+            Manually edit metrics for {selectedDate}
           </div>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <div>
@@ -427,7 +425,7 @@ export function HelioSyncPanel({
                 htmlFor="helio-active-kcal"
                 className="block text-xs text-[var(--ink-muted)]"
               >
-                Ativas (kcal)
+                Active (kcal)
               </label>
               <input
                 id="helio-active-kcal"
@@ -444,7 +442,7 @@ export function HelioSyncPanel({
                 htmlFor="helio-steps"
                 className="block text-xs text-[var(--ink-muted)]"
               >
-                Passos
+                Steps
               </label>
               <input
                 id="helio-steps"
@@ -461,7 +459,7 @@ export function HelioSyncPanel({
                 htmlFor="helio-sleep"
                 className="block text-xs text-[var(--ink-muted)]"
               >
-                Sono (horas)
+                Sleep (hrs)
               </label>
               <input
                 id="helio-sleep"
@@ -480,7 +478,7 @@ export function HelioSyncPanel({
                 htmlFor="helio-rhr"
                 className="block text-xs text-[var(--ink-muted)]"
               >
-                FC rep. (bpm)
+                RHR (bpm)
               </label>
               <input
                 id="helio-rhr"
@@ -496,9 +494,9 @@ export function HelioSyncPanel({
           </div>
           <button
             type="submit"
-            className="rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#1e3328]"
+            className="rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-xs font-bold text-[var(--bg-canvas)] hover:bg-white"
           >
-            Guardar métricas do dia
+            Save daily metrics
           </button>
         </form>
       </section>

@@ -1,21 +1,30 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #F7F8F5;
-  --bg-surface: #FFFFFF;
-  --bg-subtle: #EFF2EC;
-  --border-hairline: #E1E6DC;
-  --ink-primary: #132019;
-  --ink-muted: #55655C;
-  --accent-vital: #15803D;
-  --accent-vital-soft: #DCFCE7;
-  --accent-burn: #C2410C;
-  --accent-burn-soft: #FFEDD5;
-  --macro-protein: #0F766E;
-  --macro-carbs: #B45309;
-  --macro-fat: #6D28D9;
-  --error-ink: #B91C1C;
-  --error-bg: #FEF2F2;
+  /* MANDATORY (modern-web-guidance: dark-mode): declare color-scheme on :root for viewport-wide native UI theming */
+  color-scheme: dark;
+
+  --bg-canvas: #0A0E0C;
+  --bg-surface: #121916;
+  --bg-subtle: #1B2520;
+  --bg-hover: #24312A;
+  --border-hairline: #25332C;
+  --ink-primary: #F1F5F2;
+  --ink-muted: #94A69C;
+  --accent-vital: #22C55E;
+  --accent-vital-ink: #052010;
+  --accent-vital-soft: rgba(34, 197, 94, 0.15);
+  --accent-burn: #FB923C;
+  --accent-burn-soft: rgba(251, 146, 60, 0.16);
+  --macro-protein: #2DD4BF;
+  --macro-carbs: #FBBF24;
+  --macro-fat: #C084FC;
+  --error-ink: #FCA5A5;
+  --error-border: rgba(248, 113, 113, 0.45);
+  --error-bg: rgba(239, 68, 68, 0.14);
+
+  accent-color: var(--accent-vital);
+  scrollbar-color: #364940 var(--bg-canvas);
 }
 
 @theme inline {
@@ -33,7 +42,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Safe-area padding para PWA em iPhone com notch / Dynamic Island */
+/* Safe-area padding for iPhone PWA (notch / Dynamic Island / home indicator) */
 .pt-safe {
   padding-top: max(0.75rem, env(safe-area-inset-top));
 }
@@ -41,7 +50,7 @@ body {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
-/* Native <dialog> modal: scoped to [open], nunca display incondicional em dialog */
+/* Native <dialog> modal: scoped to [open], never unconditional display on dialog */
 dialog.joule-sheet {
   margin: auto auto 0 auto;
   padding: 0;
@@ -72,8 +81,8 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(19, 32, 25, 0.46);
-  backdrop-filter: blur(3px);
+  background-color: rgba(2, 6, 4, 0.72);
+  backdrop-filter: blur(4px);
 }
 
 /* Deferred form validation (modern-web-guidance: validate-input-after-interaction) */
@@ -81,11 +90,15 @@ dialog::backdrop {
   width: 100%;
   border-radius: 0.75rem;
   border: 1px solid var(--border-hairline);
-  background-color: var(--bg-surface);
+  background-color: var(--bg-canvas);
   padding: 0.625rem 0.875rem;
   font-size: 0.9375rem;
   color: var(--ink-primary);
   transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.joule-input::placeholder {
+  color: #62756B;
 }
 
 .joule-input:focus-visible {
@@ -95,7 +108,7 @@ dialog::backdrop {
 }
 
 .joule-input:is(:user-invalid, .user-invalid-fallback) {
-  border-color: var(--error-ink);
+  border-color: var(--error-border);
   background-color: var(--error-bg);
 }
 

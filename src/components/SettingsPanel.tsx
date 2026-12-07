@@ -42,7 +42,7 @@ export function SettingsPanel({
     setSavedMsg(null);
     try {
       await onSaveProfile(form);
-      setSavedMsg("Metas guardadas.");
+      setSavedMsg("Targets saved.");
     } finally {
       setSaving(false);
     }
@@ -63,7 +63,7 @@ export function SettingsPanel({
         if (error) setAuthError(error.message);
         else
           setAuthMsg(
-            "Conta criada. Confirma o teu email (ou inicia sessão se a confirmação estiver desativada)."
+            "Account created. Confirm your email or sign in immediately if email confirmation is disabled."
           );
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -72,7 +72,7 @@ export function SettingsPanel({
         });
         if (error) setAuthError(error.message);
         else {
-          setAuthMsg("Sessão iniciada na nuvem Supabase.");
+          setAuthMsg("Signed in to Supabase cloud sync.");
           await onAuthChange();
         }
       }
@@ -90,17 +90,17 @@ export function SettingsPanel({
 
   return (
     <div className="space-y-4">
-      {/* Metas diárias */}
+      {/* Daily targets */}
       <form
         onSubmit={handleSaveGoals}
         className="space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
       >
         <div>
           <h2 className="text-base font-bold text-[var(--ink-primary)]">
-            Metas nutricionais
+            Nutrition targets
           </h2>
           <p className="text-xs text-[var(--ink-muted)]">
-            Define o teu alvo base e como a atividade da Helio Strap ajusta o orçamento do dia.
+            Set your base daily targets and choose whether Helio Strap active energy adjusts your budget.
           </p>
         </div>
 
@@ -110,7 +110,7 @@ export function SettingsPanel({
               htmlFor="goal-kcal"
               className="block text-xs font-semibold text-[var(--ink-primary)]"
             >
-              Calorias base (kcal)
+              Base calories (kcal)
             </label>
             <input
               id="goal-kcal"
@@ -133,7 +133,7 @@ export function SettingsPanel({
               htmlFor="goal-protein"
               className="block text-xs font-semibold text-[var(--macro-protein)]"
             >
-              Proteína (g)
+              Protein (g)
             </label>
             <input
               id="goal-protein"
@@ -153,7 +153,7 @@ export function SettingsPanel({
               htmlFor="goal-carbs"
               className="block text-xs font-semibold text-[var(--macro-carbs)]"
             >
-              Hidratos (g)
+              Carbs (g)
             </label>
             <input
               id="goal-carbs"
@@ -173,7 +173,7 @@ export function SettingsPanel({
               htmlFor="goal-fat"
               className="block text-xs font-semibold text-[var(--macro-fat)]"
             >
-              Gordura (g)
+              Fat (g)
             </label>
             <input
               id="goal-fat"
@@ -200,9 +200,9 @@ export function SettingsPanel({
             className="mt-0.5 h-4 w-4 accent-[var(--accent-vital)]"
           />
           <span className="text-xs leading-relaxed text-[var(--ink-primary)]">
-            <strong>Somar calorias ativas da Helio Strap ao orçamento diário</strong>
+            <strong>Add Helio Strap active calories to daily budget</strong>
             <span className="block text-[var(--ink-muted)]">
-              Quando ativo, treinos e caminhadas registados na pulseira aumentam as calorias disponíveis no dia.
+              When enabled, workouts and movement tracked on your strap automatically increase your available calories.
             </span>
           </span>
         </label>
@@ -211,9 +211,9 @@ export function SettingsPanel({
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#1e3328] disabled:opacity-60"
+            className="rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-sm font-bold text-[var(--bg-canvas)] hover:bg-white disabled:opacity-60"
           >
-            {saving ? "A guardar..." : "Guardar metas"}
+            {saving ? "Saving..." : "Save targets"}
           </button>
           {savedMsg && (
             <span className="text-xs font-semibold text-[var(--accent-vital)]">
@@ -223,13 +223,13 @@ export function SettingsPanel({
         </div>
       </form>
 
-      {/* Conta Supabase / Sincronização na nuvem */}
+      {/* Supabase cloud sync */}
       <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Cloud className="h-4 w-4 text-[var(--accent-vital)]" aria-hidden="true" />
             <h2 className="text-base font-bold text-[var(--ink-primary)]">
-              Sincronização Supabase
+              Supabase cloud sync
             </h2>
           </div>
           <span
@@ -239,29 +239,29 @@ export function SettingsPanel({
                 : "bg-[var(--bg-subtle)] text-[var(--ink-muted)]"
             }`}
           >
-            {mode === "supabase" ? "Nuvem ativa" : "Modo local"}
+            {mode === "supabase" ? "Cloud active" : "Local mode"}
           </span>
         </div>
 
         {!supabaseReady ? (
           <p className="mt-2 text-xs leading-relaxed text-[var(--ink-muted)]">
-            Os dados estão a ser guardados no teu dispositivo (modo local). Para sincronizar entre iPhone, Mac e receber webhooks em produção, adiciona as variáveis do Supabase em <code>.env.local</code> e executa <code>supabase/schema.sql</code>.
+            Data is stored locally on this device. To sync across devices and receive live iPhone webhooks, configure Supabase environment variables and run <code>supabase/schema.sql</code>.
           </p>
         ) : userEmail ? (
           <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-[var(--bg-canvas)] p-3.5">
             <div className="flex items-center gap-2 text-xs text-[var(--ink-primary)]">
               <ShieldCheck className="h-4 w-4 text-[var(--accent-vital)]" aria-hidden="true" />
               <span>
-                Ligado como <strong>{userEmail}</strong>
+                Signed in as <strong>{userEmail}</strong>
               </span>
             </div>
             <button
               type="button"
               onClick={() => void handleSignOut()}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)]"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-              Sair
+              Sign out
             </button>
           </div>
         ) : (
@@ -273,7 +273,7 @@ export function SettingsPanel({
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="teu@email.com"
+                placeholder="you@example.com"
                 className="joule-input"
               />
               <input
@@ -285,7 +285,7 @@ export function SettingsPanel({
                 }
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Palavra-passe"
+                placeholder="Password"
                 className="joule-input"
               />
             </div>
@@ -305,41 +305,38 @@ export function SettingsPanel({
               <button
                 type="submit"
                 disabled={authLoading}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-vital)] px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-vital)] px-4 py-2 text-xs font-bold text-[var(--accent-vital-ink)] hover:bg-emerald-400 disabled:opacity-60"
               >
                 <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                {authMode === "signin" ? "Entrar" : "Criar conta"}
+                {authMode === "signin" ? "Sign in" : "Create account"}
               </button>
               <button
                 type="button"
                 onClick={() =>
                   setAuthMode(authMode === "signin" ? "signup" : "signin")
                 }
-                className="text-xs font-semibold text-[var(--ink-muted)] underline underline-offset-2"
+                className="text-xs font-semibold text-[var(--ink-muted)] underline underline-offset-2 hover:text-[var(--ink-primary)]"
               >
                 {authMode === "signin"
-                  ? "Ainda não tens conta? Registar"
-                  : "Já tens conta? Entrar"}
+                  ? "No account yet? Sign up"
+                  : "Already have an account? Sign in"}
               </button>
             </div>
           </form>
         )}
       </section>
 
-      {/* Instalar no iPhone como PWA */}
+      {/* Install on iPhone Home Screen */}
       <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
         <div className="flex items-center gap-2">
           <Share className="h-4 w-4 text-[var(--ink-primary)]" aria-hidden="true" />
           <h2 className="text-sm font-bold text-[var(--ink-primary)]">
-            Instalar no iPhone como app nativa
+            Install on iPhone Home Screen
           </h2>
         </div>
         <p className="mt-1.5 text-xs leading-relaxed text-[var(--ink-muted)]">
-          Abre esta página no <strong>Safari</strong>, toca no ícone <strong>Partilhar</strong> (quadrado com seta para cima) e escolhe{" "}
-          <strong className="text-[var(--ink-primary)]">
-            Adicionar ao ecrã principal
-          </strong>
-          . A Joule passa a abrir em ecrã inteiro com acesso rápido à câmara.
+          Open this URL in <strong>Safari</strong>, tap the <strong>Share</strong> icon, and choose{" "}
+          <strong className="text-[var(--ink-primary)]">Add to Home Screen</strong>. Joule will launch full-screen with fast camera access.
         </p>
       </section>
     </div>
