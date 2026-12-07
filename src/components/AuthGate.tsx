@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Eye, EyeOff, Loader2, Lock } from "lucide-react";
+import { JouleLogo } from "@/components/JouleLogo";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useDeferredValidation } from "@/lib/useDeferredValidation";
 
@@ -107,12 +108,7 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
     <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pt-safe pb-safe">
       <main className="mt-8 sm:mt-16">
         <div className="mb-6 flex items-center gap-3">
-          <div
-            aria-hidden="true"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-lg font-extrabold text-[var(--accent-vital)]"
-          >
-            J
-          </div>
+          <JouleLogo size={48} className="shrink-0" />
           <div>
             <h1 className="text-xl font-extrabold tracking-tight text-[var(--ink-primary)]">
               {mode === "signin" ? "Sign in to Joule" : "Create your Joule account"}

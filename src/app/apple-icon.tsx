@@ -13,32 +13,41 @@ export default function AppleIcon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#132019",
+          background: "radial-gradient(circle at 22% 18%, #182C22 0%, #0D1612 58%, #080C0A 100%)",
         }}
       >
-        <div
-          style={{
-            width: 116,
-            height: 116,
-            borderRadius: 58,
-            border: "12px solid #22C55E",
-            borderRightColor: "#EA580C",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
+        <svg
+          width="148"
+          height="148"
+          viewBox="0 0 64 64"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
         >
-          <div
-            style={{
-              fontSize: 62,
-              fontWeight: 800,
-              color: "#F7F8F5",
-              letterSpacing: "-0.06em",
-            }}
-          >
-            J
-          </div>
-        </div>
+          <circle cx="32" cy="32" r="22.5" stroke="#1C2A23" strokeWidth="4.4" />
+          <path
+            d="M 47.9 47.9 A 22.5 22.5 0 1 1 26.2 10.3"
+            stroke="#22C55E"
+            strokeWidth="4.4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 37.8 10.3 A 22.5 22.5 0 0 1 53.7 37.8"
+            stroke="#FB923C"
+            strokeWidth="4.4"
+            strokeLinecap="round"
+          />
+          <path
+            d="M 38 20.5 V 36.2 A 6.5 6.5 0 0 1 25 36.2"
+            stroke="#F4F7F5"
+            strokeWidth="5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M 26.2 18.8 L 27.5 22 L 30.7 23.3 L 27.5 24.6 L 26.2 27.8 L 24.9 24.6 L 21.7 23.3 L 24.9 22 Z"
+            fill="#4ADE80"
+          />
+        </svg>
       </div>
     ),
     { ...size }

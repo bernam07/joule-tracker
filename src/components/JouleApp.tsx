@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { EnergyLedger } from "@/components/EnergyLedger";
 import { AuthGate } from "@/components/AuthGate";
+import { JouleLogo } from "@/components/JouleLogo";
 import { PhotoAnalyzerModal } from "@/components/PhotoAnalyzerModal";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 import { ManualEntryModal } from "@/components/ManualEntryModal";
@@ -199,9 +200,7 @@ export function JouleApp() {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-[var(--bg-canvas)]">
         <div className="flex flex-col items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-lg font-extrabold text-[var(--accent-vital)]">
-            J
-          </div>
+          <JouleLogo size={48} />
           <p className="text-xs font-medium text-[var(--ink-muted)]">
             Checking session...
           </p>
@@ -225,12 +224,7 @@ export function JouleApp() {
       {/* Compact top bar */}
       <header className="flex items-center justify-between gap-2 pb-3 pt-1">
         <div className="flex items-center gap-2.5">
-          <div
-            aria-hidden="true"
-            className="flex h-9 w-9 items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-extrabold text-[var(--accent-vital)]"
-          >
-            J
-          </div>
+          <JouleLogo size={38} className="shrink-0" />
           <div>
             <span className="block text-base font-extrabold leading-none tracking-tight text-[var(--ink-primary)]">
               Joule

@@ -1,0 +1,23 @@
+<svg width="512" height="512" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="joule-bg" cx="0.22" cy="0.18" r="0.95">
+      <stop offset="0%" stop-color="#172820" />
+      <stop offset="55%" stop-color="#0E1713" />
+      <stop offset="100%" stop-color="#090E0C" />
+    </radialGradient>
+    <linearGradient id="joule-vital" x1="10" y1="54" x2="34" y2="8" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#4ADE80" />
+    </linearGradient>
+    <linearGradient id="joule-burn" x1="38" y1="9" x2="55" y2="38" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDBA74" />
+      <stop offset="100%" stop-color="#F97316" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#joule-bg)" />
+  <circle cx="32" cy="32" r="22.5" stroke="#1C2A23" stroke-width="4.2" />
+  <path d="M 47.9 47.9 A 22.5 22.5 0 1 1 26.2 10.3" stroke="url(#joule-vital)" stroke-width="4.2" stroke-linecap="round" />
+  <path d="M 37.8 10.3 A 22.5 22.5 0 0 1 53.7 37.8" stroke="url(#joule-burn)" stroke-width="4.2" stroke-linecap="round" />
+  <path d="M 38 20.5 V 36.2 A 6.5 6.5 0 0 1 25 36.2" stroke="#F4F7F5" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M 26.2 18.8 L 27.5 22 L 30.7 23.3 L 27.5 24.6 L 26.2 27.8 L 24.9 24.6 L 21.7 23.3 L 24.9 22 Z" fill="#4ADE80" />
+</svg>
