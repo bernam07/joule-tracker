@@ -57,8 +57,11 @@ function parseSingleNumber(raw: unknown): number | null {
   if (!match) return null;
   s = match[0].replace(/[\s\u00A0]/g, "");
 
-  // Handle localized separators:
-  // "1.234,5" -> "1234.5", "420,5" -> "420.5", "8.650" (3 trailing digits) -> "8650"
+  // Handle localized separators safely without corrupting 3-decimal HealthKit floats (e.g. "52.424" kcal):
+  // - Both "," and "." present: whichever appears last is the decimal separator ("1.234,5" or "1,234.5")
+  // - Multiple dots ("1.234.567") or multiple commas ("1,234,567"): thousands separators -> strip all
+  // - Single comma ("420,5"): decimal comma -> "."
+  // - Single dot ("52.424", "0.412", "7.5"): ALWAYS a standard decimal point!
   if (s.includes(",") && s.includes(".")) {
     if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
       s = s.replace(/\./g, "").replace(",", ".");
@@ -66,15 +69,9 @@ function parseSingleNumber(raw: unknown): number | null {
       s = s.replace(/,/g, "");
     }
   } else if (s.includes(",")) {
-    const parts = s.split(",");
-    if (parts.length === 2 && parts[1].length === 3 && Number(parts[0]) >= 1) {
-      // Ambiguous: treat "8,650" only as decimal if < 100? Better: in PT, comma is decimal ("420,5" / "7,5")
-      s = s.replace(",", ".");
-    } else {
-      s = s.replace(",", ".");
-    }
-  } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
-    // e.g. "8.650" steps with dot as thousands separator
+    const commaCount = (s.match(/,/g) || []).length;
+    s = commaCount > 1 ? s.replace(/,/g, "") : s.replace(",", ".");
+  } else if ((s.match(/\./g) || []).length > 1) {
     s = s.replace(/\./g, "");
   }
 
