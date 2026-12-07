@@ -58,6 +58,10 @@ export function HelioSyncPanel({
     return `${window.location.origin}/api/health/webhook`;
   }, []);
 
+  const quickShortcutUrl = useMemo(() => {
+    return `${webhookUrl}?token=${encodeURIComponent(profile.webhook_token)}`;
+  }, [webhookUrl, profile.webhook_token]);
+
   const copyText = async (label: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -288,6 +292,34 @@ export function HelioSyncPanel({
 
         {/* Webhook credentials */}
         <div className="mt-4 space-y-2.5">
+          <div className="rounded-2xl bg-[var(--bg-canvas)] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-[var(--accent-vital)]">
+                Quick Shortcut URL (includes token · no headers needed)
+              </span>
+              <button
+                type="button"
+                onClick={() => void copyText("quick", quickShortcutUrl)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+              >
+                {copiedField === "quick" ? (
+                  <>
+                    <Check className="h-3 w-3 text-[var(--accent-vital)]" />
+                    Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" />
+                    Copy
+                  </>
+                )}
+              </button>
+            </div>
+            <p className="mt-1 break-all text-xs font-medium text-[var(--ink-primary)]">
+              {quickShortcutUrl}
+            </p>
+          </div>
+
           <div className="rounded-2xl bg-[var(--bg-canvas)] p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[var(--ink-muted)]">

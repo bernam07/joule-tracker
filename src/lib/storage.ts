@@ -68,6 +68,20 @@ export async function loadProfile(): Promise<{
     if (data) {
       return { profile: data as UserProfile, mode: "supabase" };
     }
+
+    // Self-heal missing profile row (e.g. account created before schema.sql ran)
+    try {
+      const res = await fetch("/api/profile");
+      if (res.ok) {
+        const json = (await res.json()) as { profile: UserProfile | null };
+        if (json.profile) {
+          return { profile: json.profile, mode: "supabase" };
+        }
+      }
+    } catch {
+      // ignore offline fallback
+    }
+
     return { profile: DEFAULT_PROFILE, mode: "supabase" };
   }
   return {

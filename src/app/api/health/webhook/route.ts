@@ -3,7 +3,6 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseServerConfigured } from "@/lib/supabase/server";
 import type { HealthDailyMetrics, WorkoutItem } from "@/types/nutrition";
 
-// Buffer em memória para testes locais quando Supabase ainda não está configurado
 const globalForHealth = globalThis as unknown as {
   __jouleLocalHealth?: Record<string, HealthDailyMetrics>;
 };
@@ -25,29 +24,118 @@ function todayIsoDate(): string {
 
 function normalizeDate(raw: unknown): string {
   if (typeof raw === "string") {
-    const match = raw.match(/(\d{4})-(\d{2})-(\d{2})/);
-    if (match) return `${match[1]}-${match[2]}-${match[3]}`;
+    const trimmed = raw.trim();
+    // YYYY-MM-DD or YYYY/MM/DD
+    const iso = trimmed.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (iso) {
+      return `${iso[1]}-${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`;
+    }
+    // DD/MM/YYYY or DD-MM-YYYY (common on Portuguese iPhones)
+    const dmy = trimmed.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    if (dmy) {
+      return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+    }
   }
   return todayIsoDate();
 }
 
-function num(v: unknown): number {
-  const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? n : 0;
+/**
+ * Parses a single numeric token, tolerating Portuguese decimal commas ("420,5"),
+ * spaces ("8 650"), thousands dots ("8.650"), and trailing units ("420 kcal").
+ */
+function parseSingleNumber(raw: unknown): number | null {
+  if (typeof raw === "number") {
+    return Number.isFinite(raw) && raw >= 0 ? raw : null;
+  }
+  if (typeof raw !== "string") return null;
+
+  let s = raw.trim();
+  if (!s) return null;
+
+  // Keep only digits, comma, dot, and minus sign
+  const match = s.match(/-?\d[\d\s.,]*/);
+  if (!match) return null;
+  s = match[0].replace(/[\s\u00A0]/g, "");
+
+  // Handle localized separators:
+  // "1.234,5" -> "1234.5", "420,5" -> "420.5", "8.650" (3 trailing digits) -> "8650"
+  if (s.includes(",") && s.includes(".")) {
+    if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+      s = s.replace(/\./g, "").replace(",", ".");
+    } else {
+      s = s.replace(/,/g, "");
+    }
+  } else if (s.includes(",")) {
+    const parts = s.split(",");
+    if (parts.length === 2 && parts[1].length === 3 && Number(parts[0]) >= 1) {
+      // Ambiguous: treat "8,650" only as decimal if < 100? Better: in PT, comma is decimal ("420,5" / "7,5")
+      s = s.replace(",", ".");
+    } else {
+      s = s.replace(",", ".");
+    }
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+    // e.g. "8.650" steps with dot as thousands separator
+    s = s.replace(/\./g, "");
+  }
+
+  const n = Number(s);
+  return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
 /**
- * Normaliza payloads vindos de:
- * 1) Atalho nativo da Apple (iOS Shortcuts) — JSON plano
- * 2) App Health Auto Export — formato { data: { metrics: [...], workouts: [...] } }
+ * Extracts numbers from scalars, arrays, or newline-separated lists (as iOS Shortcuts
+ * often outputs when passing "Find Health Samples" directly without a Calculate action).
+ */
+function extractNumbers(raw: unknown): number[] {
+  if (raw === null || raw === undefined || raw === "") return [];
+  if (typeof raw === "number") {
+    return Number.isFinite(raw) && raw >= 0 ? [raw] : [];
+  }
+  if (Array.isArray(raw)) {
+    return raw.flatMap((item) => extractNumbers(item));
+  }
+  if (typeof raw === "string") {
+    const lines = raw.split(/[\r\n;]+/).map((l) => l.trim()).filter(Boolean);
+    const out: number[] = [];
+    for (const line of lines) {
+      const n = parseSingleNumber(line);
+      if (n !== null) out.push(n);
+    }
+    return out;
+  }
+  if (typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    return extractNumbers(obj.qty ?? obj.value ?? obj.avg);
+  }
+  return [];
+}
+
+function sumMetric(raw: unknown): number {
+  const nums = extractNumbers(raw);
+  return nums.reduce((acc, n) => acc + n, 0);
+}
+
+function latestMetric(raw: unknown): number | null {
+  const nums = extractNumbers(raw).filter((n) => n > 0);
+  if (nums.length === 0) return null;
+  return nums[nums.length - 1];
+}
+
+/**
+ * Normalizes payloads from:
+ * 1) Apple iOS Shortcuts (flat JSON or Form body, resilient to PT commas, units & sample lists)
+ * 2) Health Auto Export app ({ data: { metrics: [...], workouts: [...] } })
  */
 function normalizePayload(body: Record<string, unknown>): HealthDailyMetrics {
   const nowIso = new Date().toISOString();
 
-  // Caso 2: Health Auto Export
+  // Case 2: Health Auto Export
   if (body.data && typeof body.data === "object") {
     const dataObj = body.data as {
-      metrics?: Array<{ name?: string; data?: Array<{ qty?: number; date?: string; totalSleep?: number; avg?: number }> }>;
+      metrics?: Array<{
+        name?: string;
+        data?: Array<{ qty?: number; date?: string; totalSleep?: number; avg?: number }>;
+      }>;
       workouts?: Array<{
         name?: string;
         duration?: number;
@@ -71,26 +159,34 @@ function normalizePayload(body: Record<string, unknown>): HealthDailyMetrics {
       if (samples.length === 0) continue;
       if (samples[0]?.date) metricDate = normalizeDate(samples[0].date);
 
-      const sumQty = samples.reduce((acc, s) => acc + num(s.qty), 0);
-      const lastQty = num(samples[samples.length - 1]?.qty ?? samples[samples.length - 1]?.avg);
+      const sumQty = samples.reduce((acc, s) => acc + sumMetric(s.qty), 0);
+      const lastQty = latestMetric(
+        samples[samples.length - 1]?.qty ?? samples[samples.length - 1]?.avg
+      );
 
       if (name.includes("active_energy")) activeCalories = Math.round(sumQty);
       else if (name.includes("basal_energy")) basalCalories = Math.round(sumQty);
       else if (name.includes("step_count")) steps = Math.round(sumQty);
       else if (name.includes("sleep")) {
-        const hrs = samples.reduce((acc, s) => acc + num(s.totalSleep ?? s.qty), 0);
-        sleepMinutes = hrs > 24 ? Math.round(hrs) : Math.round(hrs * 60);
-      } else if (name.includes("resting_heart_rate")) {
-        restingHr = Math.round(lastQty);
-      } else if (name.includes("heart_rate_variability")) {
+        const val = samples.reduce(
+          (acc, s) => acc + sumMetric(s.totalSleep ?? s.qty),
+          0
+        );
+        if (val > 0) {
+          sleepMinutes = val > 24 ? Math.round(val) : Math.round(val * 60);
+        }
+      } else if (name.includes("resting_heart_rate") && lastQty) {
+        const rounded = Math.round(lastQty);
+        if (rounded >= 25 && rounded <= 220) restingHr = rounded;
+      } else if (name.includes("heart_rate_variability") && lastQty && lastQty > 0) {
         hrvMs = Math.round(lastQty * 10) / 10;
       }
     }
 
     const workouts: WorkoutItem[] = (dataObj.workouts ?? []).map((w) => ({
       name: w.name || "Workout",
-      duration_min: Math.round(num(w.duration) / 60),
-      calories: Math.round(num(w.activeEnergyBurned?.qty)),
+      duration_min: Math.round(sumMetric(w.duration) / 60),
+      calories: Math.round(sumMetric(w.activeEnergyBurned?.qty)),
       started_at: w.start,
     }));
 
@@ -108,37 +204,59 @@ function normalizePayload(body: Record<string, unknown>): HealthDailyMetrics {
     };
   }
 
-  // Caso 1: JSON plano enviado pelo Atalho da Apple (Shortcuts)
+  // Case 1: Flat payload from Apple Shortcuts
   const workoutsRaw = Array.isArray(body.workouts) ? body.workouts : [];
   const workouts: WorkoutItem[] = workoutsRaw.map((w: Record<string, unknown>) => ({
     name: String(w.name || "Workout"),
-    duration_min: Math.round(num(w.duration_min ?? w.duration)),
-    calories: Math.round(num(w.calories)),
+    duration_min: Math.round(sumMetric(w.duration_min ?? w.duration)),
+    calories: Math.round(sumMetric(w.calories)),
     started_at: typeof w.started_at === "string" ? w.started_at : undefined,
   }));
 
-  const sleepVal = body.sleep_minutes ?? body.sleep_hours;
   let sleepMinutes: number | null = null;
-  if (sleepVal !== undefined && sleepVal !== null && sleepVal !== "") {
-    const s = num(sleepVal);
-    sleepMinutes = body.sleep_hours !== undefined ? Math.round(s * 60) : Math.round(s);
+  const rawSleepMin = body.sleep_minutes;
+  const rawSleepHrs = body.sleep_hours ?? body.sleep;
+  if (rawSleepMin !== undefined && rawSleepMin !== null && rawSleepMin !== "") {
+    const mins = Math.round(sumMetric(rawSleepMin));
+    if (mins > 0) sleepMinutes = mins;
+  } else if (rawSleepHrs !== undefined && rawSleepHrs !== null && rawSleepHrs !== "") {
+    const val = sumMetric(rawSleepHrs);
+    if (val > 0) {
+      // Auto-detect hours (<= 24) vs minutes (> 24)
+      sleepMinutes = val > 24 ? Math.round(val) : Math.round(val * 60);
+    }
   }
+
+  // Clamp resting_hr to DB CHECK constraint (25..220) or null
+  const rhrRaw = latestMetric(body.resting_hr ?? body.rhr ?? body.heart_rate);
+  const restingHr =
+    rhrRaw !== null && Math.round(rhrRaw) >= 25 && Math.round(rhrRaw) <= 220
+      ? Math.round(rhrRaw)
+      : null;
+
+  const hrvRaw = latestMetric(body.hrv_ms ?? body.hrv);
+  const hrvMs =
+    hrvRaw !== null && hrvRaw > 0 ? Math.round(hrvRaw * 10) / 10 : null;
 
   return {
     metric_date: normalizeDate(body.date ?? body.metric_date),
-    active_calories: Math.round(num(body.active_calories ?? body.active_kcal)),
-    basal_calories: Math.round(num(body.basal_calories ?? body.basal_kcal)),
-    steps: Math.round(num(body.steps)),
+    active_calories: Math.round(
+      sumMetric(body.active_calories ?? body.active_kcal ?? body.active_energy)
+    ),
+    basal_calories: Math.round(
+      sumMetric(body.basal_calories ?? body.basal_kcal ?? body.basal_energy)
+    ),
+    steps: Math.round(sumMetric(body.steps ?? body.step_count)),
     sleep_minutes: sleepMinutes,
-    resting_hr: body.resting_hr ? Math.round(num(body.resting_hr)) : null,
-    hrv_ms: body.hrv_ms ? Math.round(num(body.hrv_ms) * 10) / 10 : null,
+    resting_hr: restingHr,
+    hrv_ms: hrvMs,
     workouts,
     source: "apple_health_shortcut",
     synced_at: nowIso,
   };
 }
 
-function extractToken(request: NextRequest): string | null {
+function extractToken(request: NextRequest, body?: Record<string, unknown>): string | null {
   const headerToken = request.headers.get("x-webhook-token")?.trim();
   if (headerToken) return headerToken;
 
@@ -146,20 +264,69 @@ function extractToken(request: NextRequest): string | null {
   if (auth?.toLowerCase().startsWith("bearer ")) {
     return auth.slice(7).trim();
   }
+
+  const queryToken = request.nextUrl.searchParams.get("token")?.trim();
+  if (queryToken) return queryToken;
+
+  if (body && typeof body.token === "string" && body.token.trim()) {
+    return body.token.trim();
+  }
+
   return null;
+}
+
+async function parseRequestBody(request: NextRequest): Promise<Record<string, unknown>> {
+  const contentType = (request.headers.get("content-type") || "").toLowerCase();
+
+  if (contentType.includes("application/x-www-form-urlencoded")) {
+    const text = await request.text();
+    const params = new URLSearchParams(text);
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of params.entries()) out[k] = v;
+    return out;
+  }
+
+  if (contentType.includes("multipart/form-data")) {
+    const formData = await request.formData();
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of formData.entries()) {
+      out[k] = typeof v === "string" ? v : await v.text();
+    }
+    return out;
+  }
+
+  const rawText = (await request.text()).trim();
+  if (!rawText) return {};
+
+  try {
+    return JSON.parse(rawText) as Record<string, unknown>;
+  } catch {
+    // Fallback if iOS Shortcuts sent form-encoded body without content-type header
+    if (rawText.includes("=")) {
+      const params = new URLSearchParams(rawText);
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of params.entries()) out[k] = v;
+      if (Object.keys(out).length > 0) return out;
+    }
+    throw new Error("Invalid JSON body");
+  }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    const token = extractToken(request);
+    const body = await parseRequestBody(request);
+    const token = extractToken(request, body);
+
     if (!token) {
       return NextResponse.json(
-        { error: "Missing auth token (pass X-Webhook-Token or Authorization: Bearer)." },
+        {
+          error:
+            "Missing auth token. Pass X-Webhook-Token header, Authorization: Bearer, or ?token=... in the URL.",
+        },
         { status: 401 }
       );
     }
 
-    const body = (await request.json()) as Record<string, unknown>;
     const normalized = normalizePayload(body);
 
     const supabaseAdmin = createSupabaseAdminClient();
@@ -172,7 +339,10 @@ export async function POST(request: NextRequest) {
 
       if (profileErr || !profile) {
         return NextResponse.json(
-          { error: "Invalid webhook token." },
+          {
+            error:
+              "Invalid webhook token. Open Joule -> Helio / Zepp tab, refresh the page, and copy your personal token.",
+          },
           { status: 401 }
         );
       }
@@ -190,7 +360,10 @@ export async function POST(request: NextRequest) {
       if (upsertErr) {
         console.error("[health/webhook] upsert error:", upsertErr);
         return NextResponse.json(
-          { error: "Failed to save metrics to Supabase." },
+          {
+            error: "Failed to save metrics to Supabase.",
+            details: upsertErr.message,
+          },
           { status: 500 }
         );
       }
@@ -202,7 +375,16 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Modo local dev (sem Supabase configurado)
+    if (isSupabaseServerConfigured()) {
+      return NextResponse.json(
+        {
+          error:
+            "Server missing SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_SECRET_KEY) in environment variables.",
+        },
+        { status: 503 }
+      );
+    }
+
     const expectedLocal = process.env.LOCAL_WEBHOOK_TOKEN || "joule-local-dev-token";
     if (token !== expectedLocal) {
       return NextResponse.json(
@@ -222,7 +404,12 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     console.error("[health/webhook] error:", err);
     return NextResponse.json(
-      { error: "Invalid JSON payload or internal webhook error." },
+      {
+        error:
+          err instanceof Error
+            ? `Webhook payload error: ${err.message}`
+            : "Invalid JSON payload or internal webhook error.",
+      },
       { status: 400 }
     );
   }
