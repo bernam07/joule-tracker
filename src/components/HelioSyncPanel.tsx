@@ -533,12 +533,13 @@ export function HelioSyncPanel({
               </label>
               <input
                 id="helio-sleep"
-                type="number"
-                min={0}
-                max={20}
-                step={0.1}
+                type="text"
+                inputMode="decimal"
+                pattern="^\d*([.,]\d*)?$"
                 value={manualSleepHrs}
-                onChange={(e) => setManualSleepHrs(e.target.value)}
+                onChange={(e) =>
+                  setManualSleepHrs(e.target.value.replace(/[^0-9.,]/g, ""))
+                }
                 placeholder="7.5"
                 className="joule-input mt-1 tabular-nums"
               />

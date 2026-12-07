@@ -237,6 +237,11 @@ export function ManualEntryModal({
     }
   };
 
+  const parseDecimal = (val: string) => {
+    const n = Number(val.trim().replace(",", "."));
+    return Number.isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : 0;
+  };
+
   const handleManualSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!e.currentTarget.checkValidity()) return;
@@ -251,11 +256,11 @@ export function ManualEntryModal({
           brand: null,
           source: "manual",
           barcode: null,
-          serving_grams: Math.max(1, Number(grams) || 100),
-          calories: Math.max(0, Math.round(Number(calories) || 0)),
-          protein_g: Math.max(0, Number(protein) || 0),
-          carbs_g: Math.max(0, Number(carbs) || 0),
-          fat_g: Math.max(0, Number(fat) || 0),
+          serving_grams: Math.max(1, Math.round(parseDecimal(grams)) || 100),
+          calories: Math.max(0, Math.round(parseDecimal(calories))),
+          protein_g: parseDecimal(protein),
+          carbs_g: parseDecimal(carbs),
+          fat_g: parseDecimal(fat),
           fiber_g: 0,
           ai_confidence: null,
           notes: null,
@@ -798,13 +803,14 @@ export function ManualEntryModal({
                 </label>
                 <input
                   id="manual-protein"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min={0}
-                  max={500}
-                  step={0.5}
+                  pattern="^\d*([.,]\d*)?$"
                   value={protein}
-                  onChange={(e) => setProtein(e.target.value)}
+                  onChange={(e) =>
+                    setProtein(e.target.value.replace(/[^0-9.,]/g, ""))
+                  }
+                  placeholder="0"
                   className="joule-input mt-1 tabular-nums"
                 />
               </div>
@@ -817,13 +823,14 @@ export function ManualEntryModal({
                 </label>
                 <input
                   id="manual-carbs"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min={0}
-                  max={800}
-                  step={0.5}
+                  pattern="^\d*([.,]\d*)?$"
                   value={carbs}
-                  onChange={(e) => setCarbs(e.target.value)}
+                  onChange={(e) =>
+                    setCarbs(e.target.value.replace(/[^0-9.,]/g, ""))
+                  }
+                  placeholder="0"
                   className="joule-input mt-1 tabular-nums"
                 />
               </div>
@@ -836,13 +843,14 @@ export function ManualEntryModal({
                 </label>
                 <input
                   id="manual-fat"
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min={0}
-                  max={400}
-                  step={0.5}
+                  pattern="^\d*([.,]\d*)?$"
                   value={fat}
-                  onChange={(e) => setFat(e.target.value)}
+                  onChange={(e) =>
+                    setFat(e.target.value.replace(/[^0-9.,]/g, ""))
+                  }
+                  placeholder="0"
                   className="joule-input mt-1 tabular-nums"
                 />
               </div>
