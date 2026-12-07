@@ -10,13 +10,15 @@ import {
   Footprints,
   Heart,
   Moon,
+  Plus,
   RefreshCw,
   Smartphone,
   Timer,
+  Trash2,
 } from "lucide-react";
 import { formatReadableDate, formatSleepMinutes } from "@/lib/date";
 import { parseZeppCsv } from "@/lib/zepp-csv";
-import type { HealthDailyMetrics, UserProfile } from "@/types/nutrition";
+import type { HealthDailyMetrics, UserProfile, WorkoutItem } from "@/types/nutrition";
 
 interface HelioSyncPanelProps {
   selectedDate: string;
@@ -30,6 +32,15 @@ interface HelioSyncPanelProps {
 
 const STEP_BENCHMARK = 8000;
 const SLEEP_BENCHMARK_MIN = 480; // 8h
+
+const WORKOUT_PRESETS = [
+  "Strength Training",
+  "Fast Walking",
+  "Running",
+  "Cycling",
+  "HIIT",
+  "Padel",
+];
 
 export function HelioSyncPanel({
   selectedDate,
@@ -60,6 +71,14 @@ export function HelioSyncPanel({
   const [manualRhr, setManualRhr] = useState(
     health?.resting_hr ? String(health.resting_hr) : ""
   );
+
+  // Quick workout composer state
+  const [addingWorkout, setAddingWorkout] = useState(false);
+  const [wkName, setWkName] = useState("Strength Training");
+  const [wkDuration, setWkDuration] = useState("45");
+  const [wkCalories, setWkCalories] = useState("");
+  const [wkDistance, setWkDistance] = useState("");
+  const [savingWorkout, setSavingWorkout] = useState(false);
 
   useEffect(() => {
     setManualActive(String(health?.active_calories ?? 0));
@@ -193,9 +212,76 @@ export function HelioSyncPanel({
     }
   }, [health?.synced_at]);
 
-  const workouts = health?.workouts ?? [];
+  const allWorkouts = health?.workouts ?? [];
+  const autoExerciseEntry = allWorkouts.find((w) => w.auto_exercise);
+  const workouts = allWorkouts.filter((w) => !w.auto_exercise);
   const totalWorkoutMin = workouts.reduce((s, w) => s + (w.duration_min || 0), 0);
   const totalWorkoutKcal = workouts.reduce((s, w) => s + (w.calories || 0), 0);
+
+  const persistWorkouts = async (nextRealWorkouts: WorkoutItem[]) => {
+    const merged: WorkoutItem[] = [
+      ...nextRealWorkouts,
+      ...(autoExerciseEntry ? [autoExerciseEntry] : []),
+    ];
+    await onSaveHealth({
+      metric_date: selectedDate,
+      active_calories: health?.active_calories ?? 0,
+      basal_calories: health?.basal_calories ?? 0,
+      steps: health?.steps ?? 0,
+      sleep_minutes: health?.sleep_minutes ?? null,
+      resting_hr: health?.resting_hr ?? null,
+      hrv_ms: health?.hrv_ms ?? null,
+      workouts: merged,
+      source: health?.source ?? "manual",
+      synced_at: health?.synced_at ?? new Date().toISOString(),
+    });
+  };
+
+  const handleAddWorkout = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = wkName.trim();
+    const durationMin = Math.max(1, Math.round(Number(wkDuration) || 0));
+    if (!cleanName || durationMin <= 0) return;
+
+    const calories = Math.max(0, Math.round(Number(wkCalories) || 0));
+    const parsedDist = wkDistance.trim()
+      ? Number(wkDistance.trim().replace(",", "."))
+      : null;
+    const distanceKm =
+      parsedDist !== null && Number.isFinite(parsedDist) && parsedDist > 0
+        ? Math.round(parsedDist * 100) / 100
+        : null;
+
+    const nowTime = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date());
+
+    setSavingWorkout(true);
+    setError(null);
+    try {
+      await persistWorkouts([
+        ...workouts,
+        {
+          name: cleanName,
+          duration_min: durationMin,
+          calories,
+          distance_km: distanceKm,
+          started_at: nowTime,
+        },
+      ]);
+      setWkCalories("");
+      setWkDistance("");
+      setAddingWorkout(false);
+      setFeedback(`Added workout: ${cleanName}.`);
+    } finally {
+      setSavingWorkout(false);
+    }
+  };
+
+  const handleRemoveWorkout = async (indexToRemove: number) => {
+    await persistWorkouts(workouts.filter((_, idx) => idx !== indexToRemove));
+  };
 
   const formatWorkoutTime = (raw?: string | null): string | null => {
     if (!raw) return null;
@@ -339,23 +425,158 @@ export function HelioSyncPanel({
         )}
       </section>
 
-      {/* Workouts logged on this day */}
-      {workouts.length > 0 && (
-        <section
-          aria-label="Workouts"
-          className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
-        >
-          <div className="flex items-baseline justify-between gap-2 border-b border-[var(--border-hairline)] px-5 py-3.5">
+      {/* Workouts logged on this day + quick Add workout */}
+      <section
+        aria-label="Workouts"
+        className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-5 py-3.5">
+          <div>
             <h2 className="text-sm font-bold text-[var(--ink-primary)]">
               Workouts
             </h2>
-            <span className="font-display text-xs font-semibold text-[var(--ink-muted)] tabular-nums">
-              {workouts.length} {workouts.length === 1 ? "session" : "sessions"}
-              {totalWorkoutMin > 0 ? ` — ${totalWorkoutMin} min` : ""}
-              {totalWorkoutKcal > 0 ? ` — ${totalWorkoutKcal} kcal` : ""}
-            </span>
+            <p className="mt-0.5 text-xs text-[var(--ink-muted)] tabular-nums">
+              {workouts.length > 0
+                ? `${workouts.length} ${workouts.length === 1 ? "session" : "sessions"}${
+                    totalWorkoutMin > 0 ? ` — ${totalWorkoutMin} min` : ""
+                  }${totalWorkoutKcal > 0 ? ` — ${totalWorkoutKcal} kcal` : ""}`
+                : autoExerciseEntry
+                  ? `${autoExerciseEntry.duration_min} min Apple Exercise Time synced`
+                  : "No sessions logged yet"}
+            </p>
           </div>
 
+          <button
+            type="button"
+            onClick={() => setAddingWorkout((v) => !v)}
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[var(--bg-subtle)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            {addingWorkout ? "Close" : "Add workout"}
+          </button>
+        </div>
+
+        {autoExerciseEntry && workouts.length > 0 && (
+          <div className="flex items-center justify-between border-b border-[var(--border-hairline)]/60 bg-[var(--bg-subtle)]/40 px-5 py-2 text-xs text-[var(--ink-muted)] tabular-nums">
+            <span>Apple Exercise Time</span>
+            <strong className="font-display text-[var(--ink-primary)]">
+              {autoExerciseEntry.duration_min} min
+            </strong>
+          </div>
+        )}
+
+        {addingWorkout && (
+          <form
+            onSubmit={handleAddWorkout}
+            className="space-y-3 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 px-5 py-4"
+          >
+            <div className="flex flex-wrap gap-1.5">
+              {WORKOUT_PRESETS.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => setWkName(preset)}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                    wkName === preset
+                      ? "bg-[var(--accent-vital-soft)] text-[var(--accent-vital)]"
+                      : "bg-[var(--bg-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <label
+                htmlFor="wk-name"
+                className="block text-xs font-semibold text-[var(--ink-primary)]"
+              >
+                Workout name
+              </label>
+              <input
+                id="wk-name"
+                type="text"
+                required
+                value={wkName}
+                onChange={(e) => setWkName(e.target.value)}
+                placeholder="e.g. Strength Training"
+                className="joule-input mt-1"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div>
+                <label
+                  htmlFor="wk-duration"
+                  className="block text-xs text-[var(--ink-muted)]"
+                >
+                  Minutes
+                </label>
+                <input
+                  id="wk-duration"
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  min={1}
+                  max={600}
+                  value={wkDuration}
+                  onChange={(e) => setWkDuration(e.target.value)}
+                  className="joule-input mt-1 tabular-nums"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="wk-calories"
+                  className="block text-xs text-[var(--ink-muted)]"
+                >
+                  kcal (opt.)
+                </label>
+                <input
+                  id="wk-calories"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={4000}
+                  value={wkCalories}
+                  onChange={(e) => setWkCalories(e.target.value)}
+                  placeholder="205"
+                  className="joule-input mt-1 tabular-nums"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="wk-distance"
+                  className="block text-xs text-[var(--ink-muted)]"
+                >
+                  km (opt.)
+                </label>
+                <input
+                  id="wk-distance"
+                  type="text"
+                  inputMode="decimal"
+                  pattern="^\d*([.,]\d*)?$"
+                  value={wkDistance}
+                  onChange={(e) =>
+                    setWkDistance(e.target.value.replace(/[^0-9.,]/g, ""))
+                  }
+                  placeholder="1,24"
+                  className="joule-input mt-1 tabular-nums"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingWorkout}
+              className="w-full rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-xs font-bold text-[var(--bg-canvas)] hover:bg-white disabled:opacity-60"
+            >
+              {savingWorkout ? "Saving..." : "Save workout"}
+            </button>
+          </form>
+        )}
+
+        {workouts.length > 0 && (
           <ul className="divide-y divide-[var(--border-hairline)]/70">
             {workouts.map((w, idx) => {
               const startLabel = formatWorkoutTime(w.started_at);
@@ -400,22 +621,32 @@ export function HelioSyncPanel({
                     </div>
                   </div>
 
-                  {w.calories > 0 && (
-                    <div className="shrink-0 text-right tabular-nums">
-                      <span className="font-display text-base font-bold text-[var(--accent-vital)]">
-                        {w.calories}
-                      </span>
-                      <span className="ml-1 text-xs text-[var(--ink-muted)]">
-                        kcal
-                      </span>
-                    </div>
-                  )}
+                  <div className="flex shrink-0 items-center gap-2 tabular-nums">
+                    {w.calories > 0 && (
+                      <div className="text-right">
+                        <span className="font-display text-base font-bold text-[var(--accent-vital)]">
+                          {w.calories}
+                        </span>
+                        <span className="ml-1 text-xs text-[var(--ink-muted)]">
+                          kcal
+                        </span>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveWorkout(idx)}
+                      aria-label={`Remove ${w.name}`}
+                      className="rounded-lg p-1.5 text-[var(--ink-muted)] hover:bg-red-500/15 hover:text-[var(--error-ink)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
                 </li>
               );
             })}
           </ul>
-        </section>
-      )}
+        )}
+      </section>
 
       {/* Progressive Disclosure: auto-collapsed once data is already syncing! */}
       <details
@@ -496,7 +727,7 @@ export function HelioSyncPanel({
             </li>
             <li>
               <strong className="text-[var(--ink-primary)]">2. Apple Shortcuts:</strong>{" "}
-              Find today&apos;s Active Energy, Steps, Resting Heart Rate, Sleep (<em>Duration</em>), and optionally <strong>Workouts</strong>, then <strong>POST</strong> JSON (<code>active_calories</code>, <code>steps</code>, <code>resting_hr</code>, <code>sleep_minutes</code>, plus <code>workout_names</code>, <code>workout_durations</code>, <code>workout_calories</code>) to the URL above.
+              Find today&apos;s Active Energy, Steps, Resting Heart Rate, Sleep (<em>Duration</em>), and optionally <strong>Exercise Minutes</strong>, then <strong>POST</strong> JSON (<code>active_calories</code>, <code>steps</code>, <code>resting_hr</code>, <code>sleep_minutes</code>, <code>exercise_minutes</code>) to the URL above.
             </li>
             <li>
               <strong className="text-[var(--ink-primary)]">3. Hands-free trigger:</strong>{" "}

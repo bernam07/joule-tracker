@@ -392,6 +392,21 @@ function normalizePayload(body: Record<string, unknown>): HealthDailyMetrics {
   // Case 1: Flat payload from Apple Shortcuts
   const workouts = parseWorkoutsFromBody(body);
 
+  // Optional Apple Exercise Minutes (Find Health Samples -> Apple Exercise Time / Exercise Minutes)
+  const rawExercise =
+    body.exercise_minutes ?? body.exercise_time ?? body.apple_exercise_time;
+  if (rawExercise !== undefined && rawExercise !== null && rawExercise !== "") {
+    const exMin = Math.round(parseSleepToMinutes(rawExercise, false));
+    if (exMin > 0) {
+      workouts.push({
+        name: "Exercise Time",
+        duration_min: exMin,
+        calories: 0,
+        auto_exercise: true,
+      });
+    }
+  }
+
   let sleepMinutes: number | null = null;
   const rawSleepSec = body.sleep_seconds;
   const rawSleepMin = body.sleep_minutes;
@@ -538,12 +553,38 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      // Preserve existing user-logged workouts when a Shortcut sync only updates daily metrics
+      const { data: existingDay } = await supabaseAdmin
+        .from("health_daily_metrics")
+        .select("workouts")
+        .eq("user_id", profile.id)
+        .eq("metric_date", normalized.metric_date)
+        .maybeSingle();
+
+      const existingWorkouts = Array.isArray(existingDay?.workouts)
+        ? (existingDay.workouts as WorkoutItem[])
+        : [];
+      const incomingReal = normalized.workouts.filter((w) => !w.auto_exercise);
+      const incomingAuto = normalized.workouts.filter((w) => w.auto_exercise);
+      const existingReal = existingWorkouts.filter((w) => !w.auto_exercise);
+      const existingAuto = existingWorkouts.filter((w) => w.auto_exercise);
+
+      const mergedWorkouts: WorkoutItem[] = [
+        ...(incomingReal.length > 0 ? incomingReal : existingReal),
+        ...(incomingAuto.length > 0 ? incomingAuto : existingAuto),
+      ];
+
+      const finalMetrics: HealthDailyMetrics = {
+        ...normalized,
+        workouts: mergedWorkouts,
+      };
+
       const { error: upsertErr } = await supabaseAdmin
         .from("health_daily_metrics")
         .upsert(
           {
             user_id: profile.id,
-            ...normalized,
+            ...finalMetrics,
           },
           { onConflict: "user_id,metric_date" }
         );
@@ -562,7 +603,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         ok: true,
         storage: "supabase",
-        metrics: normalized,
+        metrics: finalMetrics,
       });
     }
 

@@ -33,6 +33,7 @@ export interface WorkoutItem {
   calories: number;
   distance_km?: number | null;
   started_at?: string | null;
+  auto_exercise?: boolean;
 }
 
 export interface HealthDailyMetrics {

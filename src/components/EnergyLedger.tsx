@@ -247,11 +247,12 @@ export function EnergyLedger({
                 <span className="text-[var(--ink-muted)]">bpm</span>
               </span>
             ) : null}
-            {health.workouts && health.workouts.length > 0 ? (
+            {health.workouts &&
+            health.workouts.filter((w) => !w.auto_exercise).length > 0 ? (
               <span className="inline-flex items-center gap-1 text-[var(--accent-vital)]">
                 <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" />
                 <strong className="font-display font-semibold">
-                  {health.workouts.length}
+                  {health.workouts.filter((w) => !w.auto_exercise).length}
                 </strong>
               </span>
             ) : null}
