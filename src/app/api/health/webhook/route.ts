@@ -153,17 +153,25 @@ function parseSleepToMinutes(raw: unknown, preferHours: boolean): number {
     }
     if (typeof token !== "string") continue;
 
-    // HH:MM:SS (e.g. "01:15:30")
+    // HH:MM:SS (e.g. "1:17:00" from Apple Shortcuts Duration for stages >= 1 hour)
     const hms = token.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
     if (hms) {
       explicitMinutes += Number(hms[1]) * 60 + Number(hms[2]) + Number(hms[3]) / 60;
       continue;
     }
 
-    // H:MM (e.g. "5:56")
-    const hm = token.match(/^(\d{1,2}):(\d{2})$/);
-    if (hm) {
-      explicitMinutes += Number(hm[1]) * 60 + Number(hm[2]);
+    // Two-part colon format ("25:00" or "5:56"):
+    // Apple Shortcuts formats Health Sample Duration < 1 hour as MM:SS (e.g. "25:00" = 25 min),
+    // whereas a single standalone string sent via sleep_hours (e.g. "5:56") is H:MM.
+    const twoPart = token.match(/^(\d{1,2}):(\d{2})$/);
+    if (twoPart) {
+      const a = Number(twoPart[1]);
+      const b = Number(twoPart[2]);
+      if (preferHours && tokens.length === 1 && a <= 24) {
+        explicitMinutes += a * 60 + b;
+      } else {
+        explicitMinutes += a + b / 60;
+      }
       continue;
     }
 
