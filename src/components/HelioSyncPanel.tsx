@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity,
   Check,
   Copy,
   FileUp,
@@ -13,7 +12,7 @@ import {
   RefreshCw,
   Smartphone,
 } from "lucide-react";
-import { formatSleepMinutes } from "@/lib/date";
+import { formatReadableDate, formatSleepMinutes } from "@/lib/date";
 import { parseZeppCsv } from "@/lib/zepp-csv";
 import type { HealthDailyMetrics, UserProfile } from "@/types/nutrition";
 
@@ -26,6 +25,9 @@ interface HelioSyncPanelProps {
   onImportBulkHealth: (list: HealthDailyMetrics[]) => Promise<number>;
   onRefresh: () => Promise<void>;
 }
+
+const STEP_BENCHMARK = 8000;
+const SLEEP_BENCHMARK_MIN = 480; // 8h
 
 export function HelioSyncPanel({
   selectedDate,
@@ -45,26 +47,6 @@ export function HelioSyncPanel({
 
   const isPlaceholderToken =
     mode === "supabase" && profile.webhook_token === "joule-local-dev-token";
-
-  const repairPersonalToken = async () => {
-    setRepairingToken(true);
-    setError(null);
-    setFeedback(null);
-    try {
-      const res = await fetch("/api/profile", { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Could not generate personal webhook token.");
-        return;
-      }
-      await onRefresh();
-      setFeedback("Personal cloud webhook token generated! Copy the new Quick Shortcut URL below.");
-    } catch {
-      setError("Network error while generating your personal token.");
-    } finally {
-      setRepairingToken(false);
-    }
-  };
 
   const [manualActive, setManualActive] = useState(
     String(health?.active_calories ?? 0)
@@ -105,18 +87,25 @@ export function HelioSyncPanel({
     }
   };
 
-  const samplePayload = JSON.stringify(
-    {
-      date: selectedDate,
-      active_calories: 420,
-      steps: 8650,
-      sleep_hours: 7.4,
-      resting_hr: 54,
-      hrv_ms: 68,
-    },
-    null,
-    2
-  );
+  const repairPersonalToken = async () => {
+    setRepairingToken(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/profile", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not generate personal sync token.");
+        return;
+      }
+      await onRefresh();
+      setFeedback("Personal sync token ready. Copy the Shortcut URL below.");
+    } catch {
+      setError("Network error while generating your sync token.");
+    } finally {
+      setRepairingToken(false);
+    }
+  };
 
   const handleRefreshNow = async () => {
     setRefreshing(true);
@@ -124,7 +113,7 @@ export function HelioSyncPanel({
     setFeedback(null);
     try {
       await onRefresh();
-      setFeedback("Synced latest metrics from cloud.");
+      setFeedback("Updated from Apple Health sync.");
     } catch {
       setError("Could not refresh metrics right now.");
     } finally {
@@ -145,13 +134,13 @@ export function HelioSyncPanel({
       const parsed = parseZeppCsv(text);
       if (parsed.length === 0) {
         setError(
-          "No valid rows found in this CSV. Upload an ACTIVITY_*.csv or SLEEP_*.csv exported from the Zepp app."
+          "No valid rows found. Upload an ACTIVITY_*.csv or SLEEP_*.csv exported from Zepp."
         );
         return;
       }
       const count = await onImportBulkHealth(parsed);
       await onRefresh();
-      setFeedback(`Imported ${count} day(s) of history from Zepp CSV.`);
+      setFeedback(`Imported ${count} day(s) of Zepp history.`);
     } catch {
       setError("Could not read the CSV file.");
     }
@@ -178,37 +167,53 @@ export function HelioSyncPanel({
       source: "manual",
       synced_at: new Date().toISOString(),
     });
-    setFeedback("Daily metrics updated.");
+    setFeedback("Metrics saved.");
   };
+
+  const stepsPct = Math.min(
+    100,
+    Math.round(((health?.steps ?? 0) / STEP_BENCHMARK) * 100)
+  );
+  const sleepPct = Math.min(
+    100,
+    Math.round(((health?.sleep_minutes ?? 0) / SLEEP_BENCHMARK_MIN) * 100)
+  );
+
+  const syncedTimeLabel = useMemo(() => {
+    if (!health?.synced_at) return null;
+    try {
+      return new Intl.DateTimeFormat("en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(health.synced_at));
+    } catch {
+      return null;
+    }
+  }, [health?.synced_at]);
 
   return (
     <div className="space-y-4">
-      {/* Current strap summary */}
-      <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
-        <div className="flex items-start justify-between gap-3">
+      {/* Primary Strap Telemetry Sheet */}
+      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-[var(--ink-primary)]">
-              Amazfit Helio Strap · {selectedDate}
+              Helio Strap
             </h2>
             <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+              {formatReadableDate(selectedDate)}
               {health
-                ? `Last updated via ${
-                    health.source === "apple_health_shortcut"
-                      ? "Apple Health Shortcut"
-                      : health.source === "health_auto_export"
-                        ? "Health Auto Export"
-                        : health.source === "zepp_csv"
-                          ? "Zepp CSV"
-                          : "manual entry"
-                  }`
-                : "No synced data for this date yet"}
+                ? syncedTimeLabel
+                  ? ` — synced at ${syncedTimeLabel}`
+                  : " — synced"
+                : " — waiting for sync"}
             </p>
           </div>
           <button
             type="button"
             disabled={refreshing}
             onClick={() => void handleRefreshNow()}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-vital-soft)] px-3 py-2 text-xs font-bold text-[var(--accent-vital)] hover:bg-emerald-500/25 disabled:opacity-60"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-60"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
@@ -218,58 +223,85 @@ export function HelioSyncPanel({
           </button>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          <div className="rounded-2xl bg-[var(--bg-canvas)] p-3 tabular-nums">
-            <span className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
-              <Flame className="h-3.5 w-3.5 text-[var(--accent-burn)]" aria-hidden="true" />
-              Active kcal
+        <div className="mt-5 grid grid-cols-2 gap-3">
+          <div className="rounded-xl bg-[var(--bg-canvas)] p-3.5 tabular-nums">
+            <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
+              <Flame className="h-3.5 w-3.5 text-[var(--accent-vital)]" aria-hidden="true" />
+              Active burn
             </span>
-            <p className="mt-1 text-xl font-extrabold text-[var(--ink-primary)]">
+            <p className="mt-1.5 font-display text-2xl font-bold text-[var(--ink-primary)]">
               {health?.active_calories ?? 0}
-              <span className="ml-1 text-xs font-medium text-[var(--ink-muted)]">
+              <span className="ml-1 font-sans text-xs font-normal text-[var(--ink-muted)]">
                 kcal
               </span>
             </p>
           </div>
 
-          <div className="rounded-2xl bg-[var(--bg-canvas)] p-3 tabular-nums">
-            <span className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
-              <Footprints className="h-3.5 w-3.5 text-[var(--accent-vital)]" aria-hidden="true" />
-              Steps
-            </span>
-            <p className="mt-1 text-xl font-extrabold text-[var(--ink-primary)]">
-              {(health?.steps ?? 0).toLocaleString("en-US")}
-            </p>
-          </div>
-
-          <div className="rounded-2xl bg-[var(--bg-canvas)] p-3 tabular-nums">
-            <span className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
-              <Moon className="h-3.5 w-3.5 text-indigo-400" aria-hidden="true" />
-              Sleep
-            </span>
-            <p className="mt-1 text-xl font-extrabold text-[var(--ink-primary)]">
-              {formatSleepMinutes(health?.sleep_minutes)}
-            </p>
-          </div>
-
-          <div className="rounded-2xl bg-[var(--bg-canvas)] p-3 tabular-nums">
-            <span className="inline-flex items-center gap-1 text-xs text-[var(--ink-muted)]">
+          <div className="rounded-xl bg-[var(--bg-canvas)] p-3.5 tabular-nums">
+            <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
               <Heart className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
-              RHR / HRV
+              Resting HR
             </span>
-            <p className="mt-1 text-xl font-extrabold text-[var(--ink-primary)]">
+            <p className="mt-1.5 font-display text-2xl font-bold text-[var(--ink-primary)]">
               {health?.resting_hr ? `${health.resting_hr}` : "—"}
+              {health?.resting_hr ? (
+                <span className="ml-1 font-sans text-xs font-normal text-[var(--ink-muted)]">
+                  bpm
+                </span>
+              ) : null}
               {health?.hrv_ms ? (
-                <span className="ml-1 text-xs font-medium text-[var(--ink-muted)]">
-                  · {health.hrv_ms}ms
+                <span className="ml-1.5 font-sans text-xs font-normal text-[var(--ink-muted)]">
+                  ({health.hrv_ms} ms)
                 </span>
               ) : null}
             </p>
           </div>
+
+          <div className="rounded-xl bg-[var(--bg-canvas)] p-3.5 tabular-nums">
+            <div className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)]">
+                <Footprints className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                Steps
+              </span>
+              <span className="text-[11px] text-[var(--ink-muted)]">
+                {stepsPct}%
+              </span>
+            </div>
+            <p className="mt-1.5 font-display text-2xl font-bold text-[var(--ink-primary)]">
+              {(health?.steps ?? 0).toLocaleString("en-US")}
+            </p>
+            <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+              <div
+                className="h-full rounded-full bg-emerald-400 transition-[width] duration-300"
+                style={{ width: `${stepsPct}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[var(--bg-canvas)] p-3.5 tabular-nums">
+            <div className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1.5 text-[var(--ink-muted)]">
+                <Moon className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                Sleep
+              </span>
+              <span className="text-[11px] text-[var(--ink-muted)]">
+                {sleepPct > 0 ? `${sleepPct}%` : ""}
+              </span>
+            </div>
+            <p className="mt-1.5 font-display text-2xl font-bold text-[var(--ink-primary)]">
+              {formatSleepMinutes(health?.sleep_minutes)}
+            </p>
+            <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+              <div
+                className="h-full rounded-full bg-sky-400 transition-[width] duration-300"
+                style={{ width: `${sleepPct}%` }}
+              />
+            </div>
+          </div>
         </div>
 
         {feedback && (
-          <div className="mt-3 rounded-xl bg-[var(--accent-vital-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--accent-vital)]">
+          <div className="mt-3 rounded-xl bg-[var(--status-ok-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--status-ok)]">
             {feedback}
           </div>
         )}
@@ -283,57 +315,54 @@ export function HelioSyncPanel({
         )}
       </section>
 
-      {/* iPhone sync guide: Zepp -> Apple Health -> iOS Shortcuts */}
-      <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
-        <div className="flex items-center gap-2">
-          <Smartphone className="h-4 w-4 text-[var(--accent-vital)]" aria-hidden="true" />
-          <h2 className="text-base font-bold text-[var(--ink-primary)]">
-            Automatic iPhone sync
-          </h2>
-        </div>
-        <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
-          Zepp does not expose a public REST API, so the cleanest free bridge on iPhone is{" "}
-          <strong className="text-[var(--ink-primary)]">
-            Amazfit Helio Strap → Zepp App → Apple Health → iOS Shortcuts
-          </strong>{" "}
-          (or the <em>Health Auto Export</em> app).
-          {mode === "local" && (
-            <>
-              {" "}
-              Sign in under Settings with Supabase connected to generate your cloud webhook token.
-            </>
-          )}
-        </p>
+      {/* Progressive Disclosure: auto-collapsed once data is already syncing! */}
+      <details
+        open={!health || isPlaceholderToken}
+        className="group rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+      >
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-4 text-sm font-bold text-[var(--ink-primary)]">
+          <span className="inline-flex items-center gap-2">
+            <Smartphone className="h-4 w-4 text-[var(--accent-vital)]" aria-hidden="true" />
+            iPhone Shortcut setup
+          </span>
+          <span className="text-xs font-medium text-[var(--ink-muted)] group-open:hidden">
+            Show URL &amp; steps
+          </span>
+        </summary>
 
-        {/* Webhook credentials */}
-        <div className="mt-4 space-y-2.5">
+        <div className="space-y-4 border-t border-[var(--border-hairline)] px-5 pb-5 pt-4">
+          <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
+            Bridge your strap automatically via{" "}
+            <strong className="text-[var(--ink-primary)]">
+              Zepp → Apple Health → iOS Shortcuts
+            </strong>
+            . Set an iOS Automation for <em>When Zepp is closed</em> to sync hands-free.
+          </p>
+
           {isPlaceholderToken && (
-            <div className="rounded-2xl border border-orange-500/35 bg-[var(--accent-burn-soft)] p-3.5 text-xs text-[var(--ink-primary)]">
-              <p className="font-bold text-[var(--accent-burn)]">
-                Personal token not initialized yet
-              </p>
-              <p className="mt-1 text-[var(--ink-muted)]">
-                Your profile is still showing the local dev placeholder token. Tap below to generate your real Supabase webhook token, then copy the updated URL into your iPhone Shortcut.
+            <div className="rounded-xl border border-amber-500/35 bg-[var(--accent-vital-soft)] p-3.5 text-xs">
+              <p className="font-bold text-[var(--accent-vital)]">
+                Initialize your personal sync link
               </p>
               <button
                 type="button"
                 disabled={repairingToken}
                 onClick={() => void repairPersonalToken()}
-                className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-burn)] px-3.5 py-2 text-xs font-bold text-[#1A0A00] hover:bg-orange-300 disabled:opacity-60"
+                className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-vital)] px-3 py-1.5 text-xs font-bold text-[var(--accent-vital-ink)]"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${repairingToken ? "animate-spin" : ""}`}
                   aria-hidden="true"
                 />
-                {repairingToken ? "Generating..." : "Generate personal token"}
+                {repairingToken ? "Generating..." : "Generate sync link"}
               </button>
             </div>
           )}
 
-          <div className="rounded-2xl bg-[var(--bg-canvas)] p-3">
+          <div className="rounded-xl bg-[var(--bg-canvas)] p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[var(--accent-vital)]">
-                Quick Shortcut URL (includes token · no headers needed)
+              <span className="text-xs font-semibold text-[var(--ink-primary)]">
+                Apple Shortcut destination URL
               </span>
               <button
                 type="button"
@@ -342,235 +371,159 @@ export function HelioSyncPanel({
               >
                 {copiedField === "quick" ? (
                   <>
-                    <Check className="h-3 w-3 text-[var(--accent-vital)]" />
+                    <Check className="h-3 w-3 text-[var(--status-ok)]" />
                     Copied
                   </>
                 ) : (
                   <>
                     <Copy className="h-3 w-3" />
-                    Copy
+                    Copy URL
                   </>
                 )}
               </button>
             </div>
-            <p className="mt-1 break-all text-xs font-medium text-[var(--ink-primary)]">
+            <p className="mt-1.5 break-all text-[11px] text-[var(--ink-muted)]">
               {quickShortcutUrl}
             </p>
           </div>
 
-          <div className="rounded-2xl bg-[var(--bg-canvas)] p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[var(--ink-muted)]">
-                Webhook URL (POST)
-              </span>
-              <button
-                type="button"
-                onClick={() => void copyText("url", webhookUrl)}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
-              >
-                {copiedField === "url" ? (
-                  <>
-                    <Check className="h-3 w-3 text-[var(--accent-vital)]" />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3 w-3" />
-                    Copy
-                  </>
-                )}
-              </button>
-            </div>
-            <p className="mt-1 break-all text-xs font-medium text-[var(--ink-primary)]">
-              {webhookUrl}
-            </p>
-          </div>
+          <ol className="space-y-2 text-xs leading-relaxed text-[var(--ink-muted)]">
+            <li>
+              <strong className="text-[var(--ink-primary)]">1. Zepp → Apple Health:</strong>{" "}
+              Enable Apple Health under <em>Zepp → Profile → Third-Party Account Linking</em>.
+            </li>
+            <li>
+              <strong className="text-[var(--ink-primary)]">2. Apple Shortcuts:</strong>{" "}
+              Find today&apos;s Active Energy, Steps, Resting Heart Rate, and Sleep (<em>Duration</em>, excluding Awake &amp; In Bed), then <strong>POST</strong> JSON (<code>active_calories</code>, <code>steps</code>, <code>resting_hr</code>, <code>sleep_minutes</code>) to the URL above.
+            </li>
+            <li>
+              <strong className="text-[var(--ink-primary)]">3. Hands-free trigger:</strong>{" "}
+              Add an iOS Automation for <em>When Zepp is closed → Run Immediately</em>.
+            </li>
+          </ol>
+        </div>
+      </details>
 
-          <div className="rounded-2xl bg-[var(--bg-canvas)] p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[var(--ink-muted)]">
-                Header: X-Webhook-Token
-              </span>
-              <button
-                type="button"
-                onClick={() => void copyText("token", profile.webhook_token)}
-                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
-              >
-                {copiedField === "token" ? (
-                  <>
-                    <Check className="h-3 w-3 text-[var(--accent-vital)]" />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3 w-3" />
-                    Copy
-                  </>
-                )}
-              </button>
+      {/* Manual edit & Zepp CSV archive import — also tucked cleanly until needed */}
+      <details className="group rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-4 text-sm font-bold text-[var(--ink-primary)]">
+          <span>Manual override &amp; Zepp CSV import</span>
+          <span className="text-xs font-medium text-[var(--ink-muted)] group-open:hidden">
+            Edit
+          </span>
+        </summary>
+
+        <div className="space-y-4 border-t border-[var(--border-hairline)] px-5 pb-5 pt-4">
+          <form onSubmit={handleManualSave} className="space-y-3">
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div>
+                <label
+                  htmlFor="helio-active-kcal"
+                  className="block text-xs text-[var(--ink-muted)]"
+                >
+                  Active (kcal)
+                </label>
+                <input
+                  id="helio-active-kcal"
+                  type="number"
+                  min={0}
+                  max={6000}
+                  value={manualActive}
+                  onChange={(e) => setManualActive(e.target.value)}
+                  className="joule-input mt-1 tabular-nums"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="helio-steps"
+                  className="block text-xs text-[var(--ink-muted)]"
+                >
+                  Steps
+                </label>
+                <input
+                  id="helio-steps"
+                  type="number"
+                  min={0}
+                  max={100000}
+                  value={manualSteps}
+                  onChange={(e) => setManualSteps(e.target.value)}
+                  className="joule-input mt-1 tabular-nums"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="helio-sleep"
+                  className="block text-xs text-[var(--ink-muted)]"
+                >
+                  Sleep (hrs)
+                </label>
+                <input
+                  id="helio-sleep"
+                  type="text"
+                  inputMode="decimal"
+                  pattern="^\d*([.,]\d*)?$"
+                  value={manualSleepHrs}
+                  onChange={(e) =>
+                    setManualSleepHrs(e.target.value.replace(/[^0-9.,]/g, ""))
+                  }
+                  placeholder="7.5"
+                  className="joule-input mt-1 tabular-nums"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="helio-rhr"
+                  className="block text-xs text-[var(--ink-muted)]"
+                >
+                  RHR (bpm)
+                </label>
+                <input
+                  id="helio-rhr"
+                  type="number"
+                  min={30}
+                  max={140}
+                  value={manualRhr}
+                  onChange={(e) => setManualRhr(e.target.value)}
+                  placeholder="55"
+                  className="joule-input mt-1 tabular-nums"
+                />
+              </div>
             </div>
-            <p className="mt-1 break-all text-xs font-medium text-[var(--ink-primary)]">
-              {profile.webhook_token}
-            </p>
+            <button
+              type="submit"
+              className="rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-xs font-bold text-[var(--bg-canvas)] hover:bg-white"
+            >
+              Save metrics
+            </button>
+          </form>
+
+          <div className="flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4">
+            <div>
+              <p className="text-xs font-semibold text-[var(--ink-primary)]">
+                Import Zepp CSV archive
+              </p>
+              <p className="text-[11px] text-[var(--ink-muted)]">
+                Supports ACTIVITY_*.csv &amp; SLEEP_*.csv
+              </p>
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              className="hidden"
+              onChange={handleCsvUpload}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+            >
+              <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
+              Upload CSV
+            </button>
           </div>
         </div>
-
-        {/* Setup steps */}
-        <ol className="mt-4 space-y-2.5 text-xs leading-relaxed text-[var(--ink-primary)]">
-          <li className="flex gap-2.5">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--ink-primary)] text-[11px] font-bold text-[var(--bg-canvas)]">
-              1
-            </span>
-            <span>
-              In the <strong>Zepp</strong> app: go to <em>Profile → Third-Party Account Linking (or Add accounts) → Apple Health</em> and tap Connect. If iOS only shows Read permissions, disconnect and reconnect from inside Zepp (or reinstall Zepp once) so iOS triggers the full Write prompt, then tap <strong>Turn On All</strong>.
-            </span>
-          </li>
-          <li className="flex gap-2.5">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--ink-primary)] text-[11px] font-bold text-[var(--bg-canvas)]">
-              2
-            </span>
-            <span>
-              In Apple <strong>Shortcuts</strong>: create a shortcut using <em>Find Health Samples</em> (today&apos;s Active Energy, Steps, Sleep) and send them with <em>Get Contents of URL</em> (<strong>POST</strong>, JSON body) to the URL above with header <code>X-Webhook-Token</code>.
-            </span>
-          </li>
-          <li className="flex gap-2.5">
-            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--ink-primary)] text-[11px] font-bold text-[var(--bg-canvas)]">
-              3
-            </span>
-            <span>
-              In the <strong>Automation</strong> tab, schedule that shortcut to run automatically (e.g. 1 PM, 7 PM, and 10 PM with &ldquo;Run Immediately&rdquo;). Payloads from <em>Health Auto Export</em> are also supported natively.
-            </span>
-          </li>
-        </ol>
-
-        <details className="mt-3 rounded-2xl bg-[var(--bg-canvas)] p-3 text-xs">
-          <summary className="cursor-pointer font-semibold text-[var(--ink-primary)]">
-            View accepted JSON payload example
-          </summary>
-          <pre className="mt-2 overflow-x-auto text-[11px] leading-relaxed text-[var(--ink-muted)]">
-            {samplePayload}
-          </pre>
-        </details>
-      </section>
-
-      {/* Zepp CSV import + manual override */}
-      <section className="space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-bold text-[var(--ink-primary)]">
-              Import Zepp CSV export
-            </h2>
-            <p className="text-xs text-[var(--ink-muted)]">
-              Profile → Settings → Privacy → Export Data (ACTIVITY_*.csv)
-            </p>
-          </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".csv,text/csv"
-            className="hidden"
-            onChange={handleCsvUpload}
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
-          >
-            <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
-            Upload CSV
-          </button>
-        </div>
-
-        <form
-          onSubmit={handleManualSave}
-          className="space-y-3 border-t border-[var(--border-hairline)] pt-4"
-        >
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)]">
-            <Activity className="h-3.5 w-3.5 text-[var(--accent-burn)]" aria-hidden="true" />
-            Manually edit metrics for {selectedDate}
-          </div>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div>
-              <label
-                htmlFor="helio-active-kcal"
-                className="block text-xs text-[var(--ink-muted)]"
-              >
-                Active (kcal)
-              </label>
-              <input
-                id="helio-active-kcal"
-                type="number"
-                min={0}
-                max={6000}
-                value={manualActive}
-                onChange={(e) => setManualActive(e.target.value)}
-                className="joule-input mt-1 tabular-nums"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="helio-steps"
-                className="block text-xs text-[var(--ink-muted)]"
-              >
-                Steps
-              </label>
-              <input
-                id="helio-steps"
-                type="number"
-                min={0}
-                max={100000}
-                value={manualSteps}
-                onChange={(e) => setManualSteps(e.target.value)}
-                className="joule-input mt-1 tabular-nums"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="helio-sleep"
-                className="block text-xs text-[var(--ink-muted)]"
-              >
-                Sleep (hrs)
-              </label>
-              <input
-                id="helio-sleep"
-                type="text"
-                inputMode="decimal"
-                pattern="^\d*([.,]\d*)?$"
-                value={manualSleepHrs}
-                onChange={(e) =>
-                  setManualSleepHrs(e.target.value.replace(/[^0-9.,]/g, ""))
-                }
-                placeholder="7.5"
-                className="joule-input mt-1 tabular-nums"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="helio-rhr"
-                className="block text-xs text-[var(--ink-muted)]"
-              >
-                RHR (bpm)
-              </label>
-              <input
-                id="helio-rhr"
-                type="number"
-                min={30}
-                max={140}
-                value={manualRhr}
-                onChange={(e) => setManualRhr(e.target.value)}
-                placeholder="55"
-                className="joule-input mt-1 tabular-nums"
-              />
-            </div>
-          </div>
-          <button
-            type="submit"
-            className="rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-xs font-bold text-[var(--bg-canvas)] hover:bg-white"
-          >
-            Save daily metrics
-          </button>
-        </form>
-      </section>
+      </details>
     </div>
   );
 }

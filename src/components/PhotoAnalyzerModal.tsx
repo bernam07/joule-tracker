@@ -291,7 +291,7 @@ export function PhotoAnalyzerModal({
                   type="button"
                   disabled={analyzing}
                   onClick={runAnalysis}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-vital)] px-4 py-3 text-sm font-bold text-[var(--accent-vital-ink)] hover:bg-emerald-400 disabled:opacity-60"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-vital)] px-4 py-3 text-sm font-bold text-[var(--accent-vital-ink)] hover:brightness-110 disabled:opacity-60"
                 >
                   {analyzing ? (
                     <>

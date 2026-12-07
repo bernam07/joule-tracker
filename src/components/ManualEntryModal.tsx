@@ -514,7 +514,7 @@ export function ManualEntryModal({
                           setMode("ai_text");
                           void runAiTextEstimate(query.trim());
                         }}
-                        className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-vital)] px-3.5 py-2 text-xs font-bold text-[var(--accent-vital-ink)] hover:bg-emerald-400"
+                        className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-vital)] px-3.5 py-2 text-xs font-bold text-[var(--accent-vital-ink)] hover:brightness-110"
                       >
                         <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                         Estimate &ldquo;{query.trim()}&rdquo; with AI
@@ -569,7 +569,7 @@ export function ManualEntryModal({
               type="button"
               disabled={estimating || aiPrompt.trim().length < 2}
               onClick={() => void runAiTextEstimate()}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-vital)] px-4 py-3 text-sm font-bold text-[var(--accent-vital-ink)] hover:bg-emerald-400 disabled:opacity-60"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-vital)] px-4 py-3 text-sm font-bold text-[var(--accent-vital-ink)] hover:brightness-110 disabled:opacity-60"
             >
               {estimating ? (
                 <>

@@ -7,10 +7,10 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  Plus,
   Search,
-  Settings,
+  SlidersHorizontal,
   Sparkles,
-  Trash2,
   Utensils,
 } from "lucide-react";
 import { EnergyLedger } from "@/components/EnergyLedger";
@@ -19,6 +19,7 @@ import { JouleLogo } from "@/components/JouleLogo";
 import { PhotoAnalyzerModal } from "@/components/PhotoAnalyzerModal";
 import { BarcodeScannerModal } from "@/components/BarcodeScannerModal";
 import { ManualEntryModal } from "@/components/ManualEntryModal";
+import { EditFoodModal } from "@/components/EditFoodModal";
 import { HelioSyncPanel } from "@/components/HelioSyncPanel";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import {
@@ -36,6 +37,7 @@ import {
   saveBulkHealthMetrics,
   saveHealthMetrics,
   saveProfile,
+  updateFoodEntry,
 } from "@/lib/storage";
 import {
   createSupabaseBrowserClient,
@@ -64,6 +66,7 @@ export function JouleApp() {
   const [todayIso, setTodayIso] = useState<string>("");
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [defaultMealType, setDefaultMealType] = useState<MealType>("lunch");
+  const [targetMealType, setTargetMealType] = useState<MealType | null>(null);
 
   const supabaseEnabled = isSupabaseConfigured();
 
@@ -80,6 +83,7 @@ export function JouleApp() {
   const [photoOpen, setPhotoOpen] = useState(false);
   const [barcodeOpen, setBarcodeOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<FoodEntry | null>(null);
 
   useEffect(() => {
     const localToday = formatLocalDateIso();
@@ -156,7 +160,6 @@ export function JouleApp() {
     void refreshAll();
   }, [refreshAll]);
 
-  // Auto-refresh whenever returning to the iPhone PWA from Shortcuts/Zepp or switching tabs
   useEffect(() => {
     if (typeof document === "undefined") return;
     const handleVisibility = () => {
@@ -188,6 +191,19 @@ export function JouleApp() {
     await handleSaveEntries([entry]);
   };
 
+  const handleUpdateEntry = async (
+    id: string,
+    patch: Pick<
+      FoodEntry,
+      "serving_grams" | "calories" | "protein_g" | "carbs_g" | "fat_g" | "meal_type" | "name"
+    >
+  ) => {
+    const updated = await updateFoodEntry(id, patch);
+    if (updated) {
+      setEntries((prev) => prev.map((e) => (e.id === id ? updated : e)));
+    }
+  };
+
   const handleDeleteEntry = async (id: string) => {
     await deleteFoodEntry(id);
     setEntries((prev) => prev.filter((e) => e.id !== id));
@@ -214,6 +230,7 @@ export function JouleApp() {
 
   const mealOrder: MealType[] = ["breakfast", "lunch", "dinner", "snack"];
   const isToday = !selectedDate || !todayIso || selectedDate === todayIso;
+  const activeMealForModals = targetMealType ?? defaultMealType;
 
   if (!authChecked) {
     return (
@@ -239,23 +256,22 @@ export function JouleApp() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 pt-safe pb-28">
-      {/* Compact top bar */}
+    <div
+      className={`mx-auto flex min-h-dvh w-full max-w-lg flex-col px-4 pt-safe ${
+        activeTab === "today" ? "pb-28" : "pb-10"
+      }`}
+    >
+      {/* Top header */}
       <header className="flex items-center justify-between gap-2 pb-3 pt-1">
         <div className="flex items-center gap-2.5">
-          <JouleLogo size={38} className="shrink-0" />
-          <div>
-            <span className="block text-base font-extrabold leading-none tracking-tight text-[var(--ink-primary)]">
-              Joule
-            </span>
-            <span className="mt-0.5 block text-[11px] font-medium text-[var(--ink-muted)]">
-              {mode === "supabase" ? "Cloud Sync" : "Local · iPhone PWA"}
-            </span>
-          </div>
+          <JouleLogo size={36} className="shrink-0" />
+          <span className="font-display text-lg font-bold tracking-tight text-[var(--ink-primary)]">
+            Joule
+          </span>
         </div>
 
-        {/* Date switcher */}
-        <div className="flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
+        {/* Date stepper */}
+        <div className="flex items-center gap-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5">
           <button
             type="button"
             disabled={!selectedDate}
@@ -270,7 +286,7 @@ export function JouleApp() {
             onClick={() => {
               if (todayIso) setSelectedDate(todayIso);
             }}
-            className="px-2 text-xs font-bold text-[var(--ink-primary)]"
+            className="px-2.5 text-xs font-semibold text-[var(--ink-primary)]"
           >
             {formatReadableDate(selectedDate, todayIso)}
           </button>
@@ -286,15 +302,15 @@ export function JouleApp() {
         </div>
       </header>
 
-      {/* Primary tabs */}
+      {/* Primary navigation — single-line labels that never wrap */}
       <nav
-        aria-label="Main sections"
-        className="mb-4 grid grid-cols-3 gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1"
+        aria-label="Sections"
+        className="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1"
       >
         {[
-          { id: "today" as const, label: "Diary", icon: Utensils },
-          { id: "helio" as const, label: "Helio / Zepp", icon: Activity },
-          { id: "settings" as const, label: "Settings", icon: Settings },
+          { id: "today" as const, label: "Today", icon: Utensils },
+          { id: "helio" as const, label: "Strap", icon: Activity },
+          { id: "settings" as const, label: "Goals", icon: SlidersHorizontal },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -309,20 +325,20 @@ export function JouleApp() {
                 }
               }}
               aria-current={active ? "page" : undefined}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
+              className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
                 active
                   ? "bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
                   : "text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
               }`}
             >
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {tab.label}
             </button>
           );
         })}
       </nav>
 
-      {/* Main view */}
+      {/* Main content */}
       <main className="flex-1 space-y-4">
         {activeTab === "today" && (
           <>
@@ -333,93 +349,111 @@ export function JouleApp() {
               onOpenHelioTab={() => setActiveTab("helio")}
             />
 
-            {/* Meal log */}
-            <section aria-label="Logged meals" className="space-y-3">
-              {loading ? (
-                <div className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 text-center text-sm text-[var(--ink-muted)]">
-                  Loading your day...
-                </div>
-              ) : entries.length === 0 ? (
-                <div className="rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-8 text-center">
-                  <p className="text-sm font-bold text-[var(--ink-primary)]">
-                    No meals logged yet
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-[var(--ink-muted)]">
-                    Snap a photo of your plate to estimate macros with AI, scan a product barcode, or add an item manually below.
-                  </p>
+            {/* Unified Architectural Meal Ledger */}
+            <section
+              aria-label="Daily meals"
+              className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] divide-y divide-[var(--border-hairline)]"
+            >
+              {loading && entries.length === 0 ? (
+                <div className="p-6 text-center text-xs text-[var(--ink-muted)]">
+                  Loading diary...
                 </div>
               ) : (
                 mealOrder.map((mealKey) => {
                   const group = entries.filter((e) => e.meal_type === mealKey);
-                  if (group.length === 0) return null;
                   const mealKcal = group.reduce((s, e) => s + e.calories, 0);
+                  const isEmpty = group.length === 0;
 
                   return (
-                    <div
-                      key={mealKey}
-                      className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4"
-                    >
-                      <div className="flex items-baseline justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5">
-                        <h2 className="text-sm font-bold text-[var(--ink-primary)]">
-                          {MEAL_LABELS[mealKey]}
-                        </h2>
-                        <span className="text-xs font-extrabold text-[var(--ink-primary)] tabular-nums">
-                          {mealKcal} kcal
-                        </span>
+                    <div key={mealKey} className="px-4 py-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-baseline gap-2">
+                          <h2 className="text-sm font-bold text-[var(--ink-primary)]">
+                            {MEAL_LABELS[mealKey]}
+                          </h2>
+                          {isEmpty ? (
+                            <span className="text-xs text-[var(--ink-muted)]">
+                              Empty
+                            </span>
+                          ) : (
+                            <span className="font-display text-xs font-semibold text-[var(--ink-muted)] tabular-nums">
+                              {mealKcal} kcal
+                            </span>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTargetMealType(mealKey);
+                            setManualOpen(true);
+                          }}
+                          aria-label={`Add food to ${MEAL_LABELS[mealKey]}`}
+                          className="inline-flex h-7 items-center gap-1 rounded-lg bg-[var(--bg-subtle)] px-2.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          Add
+                        </button>
                       </div>
 
-                      <ul className="divide-y divide-[var(--border-hairline)]">
-                        {group.map((entry) => (
-                          <li
-                            key={entry.id}
-                            className="flex items-start justify-between gap-3 py-3 first:pt-2.5 last:pb-0.5"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5">
-                                <p className="truncate text-sm font-semibold text-[var(--ink-primary)]">
-                                  {entry.name}
-                                </p>
-                                {entry.source === "photo_ai" && (
-                                  <span
-                                    title="Estimated from photo"
-                                    className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-[var(--accent-vital-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent-vital)]"
-                                  >
-                                    <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
-                                    AI
-                                  </span>
-                                )}
-                                {entry.source === "barcode" && (
-                                  <span
-                                    title="Scanned barcode"
-                                    className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ink-muted)]"
-                                  >
-                                    <Barcode className="h-2.5 w-2.5" aria-hidden="true" />
-                                    EAN
-                                  </span>
-                                )}
-                              </div>
-                              <p className="mt-0.5 text-xs text-[var(--ink-muted)] tabular-nums">
-                                {entry.serving_grams}g · P {entry.protein_g}g · C{" "}
-                                {entry.carbs_g}g · F {entry.fat_g}g
-                              </p>
-                            </div>
-
-                            <div className="flex shrink-0 items-center gap-2 tabular-nums">
-                              <span className="text-sm font-bold text-[var(--ink-primary)]">
-                                {entry.calories}
-                              </span>
+                      {!isEmpty && (
+                        <ul className="mt-2 divide-y divide-[var(--border-hairline)]/60">
+                          {group.map((entry) => (
+                            <li key={entry.id}>
                               <button
                                 type="button"
-                                onClick={() => void handleDeleteEntry(entry.id)}
-                                aria-label={`Delete ${entry.name}`}
-                                className="rounded-lg p-1.5 text-[var(--ink-muted)] hover:bg-red-500/15 hover:text-[var(--error-ink)]"
+                                onClick={() => setEditingEntry(entry)}
+                                className="flex w-full items-start justify-between gap-3 rounded-xl py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]/50 active:bg-[var(--bg-subtle)]"
                               >
-                                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="truncate text-sm font-medium text-[var(--ink-primary)]">
+                                      {entry.name}
+                                    </p>
+                                    {entry.source === "photo_ai" && (
+                                      <span
+                                        title="AI estimate"
+                                        className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[var(--accent-vital-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-vital)]"
+                                      >
+                                        <Sparkles
+                                          className="h-2.5 w-2.5"
+                                          aria-hidden="true"
+                                        />
+                                        AI
+                                      </span>
+                                    )}
+                                    {entry.source === "barcode" && (
+                                      <span
+                                        title="Scanned barcode"
+                                        className="inline-flex shrink-0 items-center rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ink-muted)]"
+                                      >
+                                        EAN
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="mt-0.5 flex items-center gap-3 text-xs text-[var(--ink-muted)] tabular-nums">
+                                    <span>{entry.serving_grams}g</span>
+                                    <span className="text-[var(--macro-protein)]/90">
+                                      {entry.protein_g}g P
+                                    </span>
+                                    <span className="text-[var(--macro-carbs)]/90">
+                                      {entry.carbs_g}g C
+                                    </span>
+                                    <span className="text-[var(--macro-fat)]/90">
+                                      {entry.fat_g}g F
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <span className="font-display shrink-0 pt-0.5 text-sm font-semibold text-[var(--ink-primary)] tabular-nums">
+                                  {entry.calories}
+                                </span>
                               </button>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
                   );
                 })
@@ -454,61 +488,88 @@ export function JouleApp() {
         )}
       </main>
 
-      {/* Fixed bottom thumb-zone Quick-Capture dock */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md pb-safe">
-        <div className="mx-auto grid max-w-lg grid-cols-3 gap-2 px-4 py-2.5">
-          <button
-            type="button"
-            onClick={() => setPhotoOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--ink-primary)] px-3 py-3 text-sm font-bold text-[var(--bg-canvas)] hover:bg-white active:scale-[0.99]"
-          >
-            <Camera className="h-4 w-4" aria-hidden="true" />
-            AI Photo
-          </button>
+      {/* Bottom Quick-Capture Dock — shown exclusively on Today view */}
+      {activeTab === "today" && (
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md pb-safe">
+          <div className="mx-auto grid max-w-lg grid-cols-3 gap-2 px-4 py-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setTargetMealType(null);
+                setPhotoOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--accent-vital)] px-3 py-3 text-sm font-bold text-[var(--accent-vital-ink)] hover:brightness-110 active:scale-[0.99]"
+            >
+              <Camera className="h-4 w-4" aria-hidden="true" />
+              Snap meal
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setBarcodeOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-3 text-sm font-bold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] active:scale-[0.99]"
-          >
-            <Barcode className="h-4 w-4" aria-hidden="true" />
-            Barcode
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTargetMealType(null);
+                setBarcodeOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-3 text-sm font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] active:scale-[0.99]"
+            >
+              <Barcode className="h-4 w-4" aria-hidden="true" />
+              Barcode
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setManualOpen(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-3 text-sm font-bold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] active:scale-[0.99]"
-          >
-            <Search className="h-4 w-4" aria-hidden="true" />
-            Search
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTargetMealType(null);
+                setManualOpen(true);
+              }}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-3 text-sm font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] active:scale-[0.99]"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+              Search
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Native <dialog> modals */}
       <PhotoAnalyzerModal
         open={photoOpen}
-        onClose={() => setPhotoOpen(false)}
+        onClose={() => {
+          setPhotoOpen(false);
+          setTargetMealType(null);
+        }}
         loggedDate={selectedDate}
-        defaultMealType={defaultMealType}
+        defaultMealType={activeMealForModals}
         onSaveEntries={handleSaveEntries}
       />
 
       <BarcodeScannerModal
         open={barcodeOpen}
-        onClose={() => setBarcodeOpen(false)}
+        onClose={() => {
+          setBarcodeOpen(false);
+          setTargetMealType(null);
+        }}
         loggedDate={selectedDate}
-        defaultMealType={defaultMealType}
+        defaultMealType={activeMealForModals}
         onSaveEntry={handleSaveSingleEntry}
       />
 
       <ManualEntryModal
         open={manualOpen}
-        onClose={() => setManualOpen(false)}
+        onClose={() => {
+          setManualOpen(false);
+          setTargetMealType(null);
+        }}
         loggedDate={selectedDate}
-        defaultMealType={defaultMealType}
+        defaultMealType={activeMealForModals}
         onSaveEntries={handleSaveEntries}
+      />
+
+      <EditFoodModal
+        entry={editingEntry}
+        onClose={() => setEditingEntry(null)}
+        onUpdate={handleUpdateEntry}
+        onDelete={handleDeleteEntry}
       />
     </div>
   );

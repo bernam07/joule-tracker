@@ -157,6 +157,39 @@ export async function addFoodEntries(
   return created;
 }
 
+export async function updateFoodEntry(
+  id: string,
+  patch: Pick<
+    FoodEntry,
+    "serving_grams" | "calories" | "protein_g" | "carbs_g" | "fat_g" | "meal_type" | "name"
+  >
+): Promise<FoodEntry | null> {
+  const userId = await getActiveUserId();
+  if (userId) {
+    const supabase = createSupabaseBrowserClient()!;
+    const { data, error } = await supabase
+      .from("food_entries")
+      .update(patch)
+      .eq("id", id)
+      .eq("user_id", userId)
+      .select("*")
+      .single();
+
+    if (error) throw new Error(error.message);
+    return (data as FoodEntry) ?? null;
+  }
+
+  const all = readLocal<FoodEntry[]>(KEYS.entries, []);
+  let updated: FoodEntry | null = null;
+  const next = all.map((e) => {
+    if (e.id !== id) return e;
+    updated = { ...e, ...patch };
+    return updated;
+  });
+  writeLocal(KEYS.entries, next);
+  return updated;
+}
+
 export async function deleteFoodEntry(id: string): Promise<void> {
   const userId = await getActiveUserId();
   if (userId) {

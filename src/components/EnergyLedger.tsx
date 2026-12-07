@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, Flame, Footprints, Heart, Moon } from "lucide-react";
+import { ChevronRight, Flame, Footprints, Heart, Moon } from "lucide-react";
 import { formatSleepMinutes } from "@/lib/date";
 import type {
   FoodEntry,
@@ -14,6 +14,8 @@ interface EnergyLedgerProps {
   profile: UserProfile;
   onOpenHelioTab: () => void;
 }
+
+const TOTAL_TICKS = 28;
 
 export function EnergyLedger({
   entries,
@@ -33,20 +35,20 @@ export function EnergyLedger({
     10;
 
   const activeKcal = health?.active_calories ?? 0;
-  const effectiveBudget =
-    profile.daily_calorie_goal + (profile.add_active_calories ? activeKcal : 0);
+  const bonusKcal = profile.add_active_calories ? activeKcal : 0;
+  const effectiveBudget = Math.max(1, profile.daily_calorie_goal + bonusKcal);
 
   const remaining = effectiveBudget - consumedKcal;
   const isOver = remaining < 0;
 
-  const baseSharePct =
-    effectiveBudget > 0
-      ? Math.min(100, (profile.daily_calorie_goal / effectiveBudget) * 100)
-      : 100;
-  const consumedPct =
-    effectiveBudget > 0
-      ? Math.min(100, (consumedKcal / effectiveBudget) * 100)
-      : 0;
+  const filledTicks = Math.min(
+    TOTAL_TICKS,
+    Math.round((consumedKcal / effectiveBudget) * TOTAL_TICKS)
+  );
+  const baseTicks = Math.min(
+    TOTAL_TICKS,
+    Math.round((profile.daily_calorie_goal / effectiveBudget) * TOTAL_TICKS)
+  );
 
   const macros = [
     {
@@ -71,181 +73,187 @@ export function EnergyLedger({
 
   return (
     <section
-      aria-label="Daily energy balance"
-      className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
+      aria-label="Daily energy instrument"
+      className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
     >
-      {/* Top balance: Consumed vs Remaining */}
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium text-[var(--ink-muted)]">
-            Consumed today
-          </p>
-          <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-            <span className="text-4xl font-extrabold tracking-tight text-[var(--ink-primary)]">
-              {consumedKcal.toLocaleString("en-US")}
-            </span>
-            <span className="text-sm font-semibold text-[var(--ink-muted)]">
-              / {effectiveBudget.toLocaleString("en-US")} kcal
-            </span>
+      <div className="p-5">
+        {/* Primary readout: Remaining calories first (decision-oriented) */}
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-medium text-[var(--ink-muted)]">
+              {isOver ? "Over daily budget" : "Remaining today"}
+            </p>
+            <div className="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
+              <span
+                className={`font-display text-[2.5rem] font-bold leading-none tracking-tight ${
+                  isOver ? "text-[var(--status-over)]" : "text-[var(--ink-primary)]"
+                }`}
+              >
+                {Math.abs(remaining).toLocaleString("en-US")}
+              </span>
+              <span className="text-sm font-medium text-[var(--ink-muted)]">
+                kcal
+              </span>
+            </div>
+          </div>
+
+          <div className="text-right tabular-nums">
+            <p className="text-xs font-medium text-[var(--ink-muted)]">
+              Eaten / Budget
+            </p>
+            <p className="mt-1 font-display text-base font-semibold text-[var(--ink-primary)]">
+              {consumedKcal.toLocaleString("en-US")}{" "}
+              <span className="text-[var(--ink-muted)]">
+                / {effectiveBudget.toLocaleString("en-US")}
+              </span>
+            </p>
           </div>
         </div>
 
-        <div className="text-right tabular-nums">
-          <span
-            className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold ${
-              isOver
-                ? "bg-[var(--accent-burn-soft)] text-[var(--accent-burn)]"
-                : "bg-[var(--accent-vital-soft)] text-[var(--accent-vital)]"
-            }`}
-          >
-            {isOver
-              ? `+${Math.abs(remaining).toLocaleString("en-US")} kcal over`
-              : `${remaining.toLocaleString("en-US")} kcal left`}
-          </span>
-        </div>
-      </div>
-
-      {/* Daily Energy Equilibrium Bar */}
-      <div className="mt-4">
-        <div
-          className="relative h-3.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
-          role="progressbar"
-          aria-label="Daily calorie progress"
-          aria-valuenow={consumedKcal}
-          aria-valuemin={0}
-          aria-valuemax={effectiveBudget}
-        >
-          {/* Extra allowance unlocked by Helio Strap active calories */}
-          {profile.add_active_calories && activeKcal > 0 && (
-            <div
-              className="absolute inset-y-0 right-0 bg-orange-400/25"
-              style={{ width: `${Math.max(0, 100 - baseSharePct)}%` }}
-              title={`+${activeKcal} active kcal from Helio Strap`}
-            />
-          )}
-
-          {/* Consumed fill */}
+        {/* Signature 28-tick Segmented Thermal Gauge */}
+        <div className="mt-4">
           <div
-            className="relative h-full rounded-full transition-[width] duration-300"
-            style={{
-              width: `${consumedPct}%`,
-              backgroundColor: isOver
-                ? "var(--accent-burn)"
-                : "var(--accent-vital)",
-            }}
-          />
+            role="progressbar"
+            aria-label="Daily calorie gauge"
+            aria-valuenow={consumedKcal}
+            aria-valuemin={0}
+            aria-valuemax={effectiveBudget}
+            className="grid grid-cols-28 gap-1"
+            style={{ gridTemplateColumns: `repeat(${TOTAL_TICKS}, minmax(0, 1fr))` }}
+          >
+            {Array.from({ length: TOTAL_TICKS }).map((_, idx) => {
+              const isFilled = idx < filledTicks;
+              const isBonusZone = bonusKcal > 0 && idx >= baseTicks;
 
-          {/* Base target marker when active bonus is added */}
-          {profile.add_active_calories && activeKcal > 0 && (
-            <div
-              className="absolute inset-y-0 w-0.5 bg-white/45"
-              style={{ left: `${baseSharePct}%` }}
-              aria-hidden="true"
-            />
-          )}
-        </div>
+              let bg = "var(--bg-subtle)";
+              if (isFilled) {
+                bg = isOver
+                  ? "var(--status-over)"
+                  : isBonusZone
+                    ? "var(--accent-vital)"
+                    : "#38BDF8";
+              } else if (isBonusZone) {
+                bg = "rgba(245, 158, 11, 0.25)";
+              }
 
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)] tabular-nums">
-          <span>
-            Base goal {profile.daily_calorie_goal.toLocaleString("en-US")} kcal
-          </span>
-          {activeKcal > 0 ? (
-            <span className="font-semibold text-[var(--accent-burn)]">
-              +{activeKcal.toLocaleString("en-US")} active kcal (Helio Strap)
-              {!profile.add_active_calories ? " · excluded" : ""}
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={onOpenHelioTab}
-              className="font-semibold text-[var(--accent-vital)] underline decoration-emerald-500/40 underline-offset-2 hover:text-emerald-300"
-            >
-              Connect Helio Strap (Apple Health)
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* 3-column macro strip */}
-      <div className="mt-5 grid grid-cols-3 gap-3 border-t border-[var(--border-hairline)] pt-4">
-        {macros.map((m) => {
-          const pct = m.goal > 0 ? Math.min(100, (m.value / m.goal) * 100) : 0;
-          return (
-            <div key={m.label} className="min-w-0">
-              <div className="flex items-baseline justify-between gap-1 text-xs">
-                <span className="font-semibold text-[var(--ink-primary)]">
-                  {m.label}
-                </span>
-                <span className="text-[var(--ink-muted)] tabular-nums">
-                  {Math.round(m.value)}/{m.goal}g
-                </span>
-              </div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
-                <div
-                  className="h-full rounded-full transition-[width] duration-300"
-                  style={{ width: `${pct}%`, backgroundColor: m.color }}
+              return (
+                <span
+                  key={idx}
+                  className="h-4 rounded-[3px] transition-colors duration-200"
+                  style={{ backgroundColor: bg }}
                 />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Amazfit Helio Strap activity strip */}
-      {health && (
-        <div className="mt-4 rounded-2xl bg-[var(--bg-subtle)] px-3.5 py-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-primary)]">
-              <Activity className="h-3.5 w-3.5 text-[var(--accent-burn)]" aria-hidden="true" />
-              Amazfit Helio Strap
-            </span>
-            <button
-              type="button"
-              onClick={onOpenHelioTab}
-              className="text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
-            >
-              Details
-            </button>
+              );
+            })}
           </div>
-          <div className="mt-2 grid grid-cols-4 gap-2 text-xs tabular-nums">
-            <div className="flex flex-col">
-              <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
-                <Footprints className="h-3 w-3" aria-hidden="true" />
-                Steps
+
+          <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)] tabular-nums">
+            <span>
+              {profile.daily_calorie_goal.toLocaleString("en-US")} base
+            </span>
+            {activeKcal > 0 ? (
+              <span className="font-medium text-[var(--accent-vital)]">
+                +{activeKcal.toLocaleString("en-US")} active from strap
+                {!profile.add_active_calories ? " (paused)" : ""}
               </span>
-              <span className="mt-0.5 font-bold text-[var(--ink-primary)]">
-                {health.steps.toLocaleString("en-US")}
-              </span>
-            </div>
-            <div className="flex flex-col">
-              <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
-                <Flame className="h-3 w-3" aria-hidden="true" />
-                Active
-              </span>
-              <span className="mt-0.5 font-bold text-[var(--ink-primary)]">
-                {health.active_calories} kcal
-              </span>
-            </div>
-            <div className="flex flex-col">
-              <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
-                <Moon className="h-3 w-3" aria-hidden="true" />
-                Sleep
-              </span>
-              <span className="mt-0.5 font-bold text-[var(--ink-primary)]">
-                {formatSleepMinutes(health.sleep_minutes)}
-              </span>
-            </div>
-            <div className="flex flex-col">
-              <span className="inline-flex items-center gap-1 text-[var(--ink-muted)]">
-                <Heart className="h-3 w-3" aria-hidden="true" />
-                RHR
-              </span>
-              <span className="mt-0.5 font-bold text-[var(--ink-primary)]">
-                {health.resting_hr ? `${health.resting_hr} bpm` : "—"}
-              </span>
-            </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenHelioTab}
+                className="font-medium text-[var(--accent-vital)] hover:underline"
+              >
+                Sync Helio Strap
+              </button>
+            )}
           </div>
         </div>
+
+        {/* 3 Macro Columns with explicit Left / Over feedback */}
+        <div className="mt-5 grid grid-cols-3 gap-3.5 border-t border-[var(--border-hairline)] pt-4">
+          {macros.map((m) => {
+            const diff = Math.round(m.goal - m.value);
+            const over = diff < 0;
+            const pct = m.goal > 0 ? Math.min(100, (m.value / m.goal) * 100) : 0;
+
+            return (
+              <div key={m.label} className="min-w-0">
+                <div className="flex items-baseline justify-between gap-1">
+                  <span className="text-xs font-semibold text-[var(--ink-primary)]">
+                    {m.label}
+                  </span>
+                  <span className="font-display text-xs font-semibold text-[var(--ink-primary)] tabular-nums">
+                    {Math.round(m.value)}
+                    <span className="font-normal text-[var(--ink-muted)]">
+                      /{m.goal}g
+                    </span>
+                  </span>
+                </div>
+
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                  <div
+                    className="h-full rounded-full transition-[width] duration-300"
+                    style={{
+                      width: `${pct}%`,
+                      backgroundColor: over ? "var(--status-over)" : m.color,
+                    }}
+                  />
+                </div>
+
+                <p
+                  className={`mt-1 text-[11px] font-medium tabular-nums ${
+                    over ? "text-[var(--status-over)]" : "text-[var(--ink-muted)]"
+                  }`}
+                >
+                  {over ? `${Math.abs(diff)}g over` : `${diff}g left`}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Flush Helio Strap telemetry band */}
+      {health && (
+        <button
+          type="button"
+          onClick={onOpenHelioTab}
+          className="flex w-full items-center justify-between gap-2 border-t border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 px-5 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]"
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs tabular-nums">
+            <span className="inline-flex items-center gap-1.5 text-[var(--ink-primary)]">
+              <Footprints className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
+              <strong className="font-display font-semibold">
+                {health.steps.toLocaleString("en-US")}
+              </strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[var(--ink-primary)]">
+              <Flame className="h-3.5 w-3.5 text-[var(--accent-vital)]" aria-hidden="true" />
+              <strong className="font-display font-semibold">
+                {health.active_calories}
+              </strong>
+              <span className="text-[var(--ink-muted)]">kcal</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[var(--ink-primary)]">
+              <Moon className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+              <strong className="font-display font-semibold">
+                {formatSleepMinutes(health.sleep_minutes)}
+              </strong>
+            </span>
+            {health.resting_hr ? (
+              <span className="inline-flex items-center gap-1.5 text-[var(--ink-primary)]">
+                <Heart className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+                <strong className="font-display font-semibold">
+                  {health.resting_hr}
+                </strong>
+                <span className="text-[var(--ink-muted)]">bpm</span>
+              </span>
+            ) : null}
+          </div>
+
+          <ChevronRight
+            className="h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+            aria-hidden="true"
+          />
+        </button>
       )}
     </section>
   );

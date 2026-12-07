@@ -266,7 +266,7 @@ export function BarcodeScannerModal({
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-vital)] px-4 py-2.5 text-sm font-bold text-[var(--accent-vital-ink)] hover:bg-emerald-400 disabled:opacity-60"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-vital)] px-4 py-2.5 text-sm font-bold text-[var(--accent-vital-ink)] hover:brightness-110 disabled:opacity-60"
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

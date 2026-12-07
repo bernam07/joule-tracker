@@ -199,7 +199,7 @@ export function SettingsPanel({
       {/* Daily targets */}
       <form
         onSubmit={handleSaveGoals}
-        className="space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
+        className="space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
       >
         <div className="flex items-start justify-between gap-3">
           <div>
@@ -241,7 +241,7 @@ export function SettingsPanel({
           </div>
         </div>
 
-        {/* Base daily calories */}
+        {/* Base daily calories with quick ±100 steppers */}
         <div>
           <label
             htmlFor="goal-kcal"
@@ -249,17 +249,39 @@ export function SettingsPanel({
           >
             Total daily calorie intake (kcal)
           </label>
-          <input
-            id="goal-kcal"
-            type="number"
-            inputMode="numeric"
-            min={800}
-            max={8000}
-            step={50}
-            value={form.daily_calorie_goal}
-            onChange={(e) => handleCaloriesChange(Number(e.target.value) || 0)}
-            className="joule-input mt-1 tabular-nums"
-          />
+          <div className="mt-1.5 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                handleCaloriesChange(Math.max(800, form.daily_calorie_goal - 100))
+              }
+              aria-label="Decrease by 100 kcal"
+              className="font-display rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+            >
+              -100
+            </button>
+            <input
+              id="goal-kcal"
+              type="number"
+              inputMode="numeric"
+              min={800}
+              max={8000}
+              step={50}
+              value={form.daily_calorie_goal}
+              onChange={(e) => handleCaloriesChange(Number(e.target.value) || 0)}
+              className="joule-input font-display text-center font-bold tabular-nums"
+            />
+            <button
+              type="button"
+              onClick={() =>
+                handleCaloriesChange(Math.min(8000, form.daily_calorie_goal + 100))
+              }
+              aria-label="Increase by 100 kcal"
+              className="font-display rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+            >
+              +100
+            </button>
+          </div>
         </div>
 
         {macroMode === "percent" ? (
@@ -521,7 +543,7 @@ export function SettingsPanel({
       </form>
 
       {/* Supabase cloud sync */}
-      <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
+      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Cloud className="h-4 w-4 text-[var(--accent-vital)]" aria-hidden="true" />
@@ -602,7 +624,7 @@ export function SettingsPanel({
               <button
                 type="submit"
                 disabled={authLoading}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-vital)] px-4 py-2 text-xs font-bold text-[var(--accent-vital-ink)] hover:bg-emerald-400 disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-vital)] px-4 py-2 text-xs font-bold text-[var(--accent-vital-ink)] hover:brightness-110 disabled:opacity-60"
               >
                 <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
                 {authMode === "signin" ? "Sign in" : "Create account"}
@@ -624,7 +646,7 @@ export function SettingsPanel({
       </section>
 
       {/* Install on iPhone Home Screen */}
-      <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
+      <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
         <div className="flex items-center gap-2">
           <Share className="h-4 w-4 text-[var(--ink-primary)]" aria-hidden="true" />
           <h2 className="text-sm font-bold text-[var(--ink-primary)]">

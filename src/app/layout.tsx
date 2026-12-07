@@ -1,19 +1,26 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Plus_Jakarta_Sans, Space_Grotesk } from "next/font/google";
 import { SwRegister } from "@/components/SwRegister";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700"],
+  display: "swap",
+});
+
+const spaceGrotesk = Space_Grotesk({
+  variable: "--font-space-grotesk",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Joule — Calorie & Amazfit Helio Strap Tracker",
+  title: "Joule — Energy & Nutrition Ledger",
   description:
-    "Personal calorie tracker PWA with AI photo estimation, barcode scanning, and Amazfit Helio Strap sync via Apple Health.",
+    "Personal nutrition and daily energy ledger with AI meal vision, barcode scanning, and Amazfit Helio Strap sync.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -32,7 +39,7 @@ export const viewport: Viewport = {
   userScalable: false,
   viewportFit: "cover",
   colorScheme: "dark",
-  themeColor: "#0A0E0C",
+  themeColor: "#0B0C0E",
 };
 
 export default function RootLayout({
@@ -41,8 +48,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${plusJakarta.variable} h-full antialiased`}>
-      <body className="min-h-full bg-[var(--bg-canvas)] text-[var(--ink-primary)] font-sans selection:bg-emerald-500/30 selection:text-emerald-100">
+    <html
+      lang="en"
+      className={`${plusJakarta.variable} ${spaceGrotesk.variable} h-full antialiased`}
+    >
+      <body className="min-h-full bg-[var(--bg-canvas)] text-[var(--ink-primary)] font-sans selection:bg-amber-500/25 selection:text-amber-100">
         <SwRegister />
         {children}
       </body>

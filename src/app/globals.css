@@ -1,34 +1,49 @@
 @import "tailwindcss";
 
 :root {
-  /* MANDATORY (modern-web-guidance: dark-mode): declare color-scheme on :root for viewport-wide native UI theming */
   color-scheme: dark;
 
-  --bg-canvas: #0A0E0C;
-  --bg-surface: #121916;
-  --bg-subtle: #1B2520;
-  --bg-hover: #24312A;
-  --border-hairline: #25332C;
-  --ink-primary: #F1F5F2;
-  --ink-muted: #94A69C;
-  --accent-vital: #22C55E;
-  --accent-vital-ink: #052010;
-  --accent-vital-soft: rgba(34, 197, 94, 0.15);
+  /* Anodized graphite & thermal amber instrument palette */
+  --bg-canvas: #0B0C0E;
+  --bg-surface: #131519;
+  --bg-subtle: #1A1D23;
+  --bg-hover: #22262E;
+  --border-hairline: #242831;
+  --ink-primary: #F3F4F6;
+  --ink-muted: #8E95A2;
+
+  /* Primary thermal energy accent (amber) + semantic states */
+  --accent-vital: #F59E0B;
+  --accent-vital-ink: #170E02;
+  --accent-vital-soft: rgba(245, 158, 11, 0.14);
+
   --accent-burn: #FB923C;
-  --accent-burn-soft: rgba(251, 146, 60, 0.16);
-  --macro-protein: #2DD4BF;
-  --macro-carbs: #FBBF24;
-  --macro-fat: #C084FC;
+  --accent-burn-soft: rgba(251, 146, 60, 0.15);
+
+  --status-ok: #34D399;
+  --status-ok-soft: rgba(52, 211, 153, 0.14);
+  --status-over: #F87171;
+  --status-over-soft: rgba(248, 113, 113, 0.15);
+
+  --macro-protein: #38BDF8;
+  --macro-carbs: #F59E0B;
+  --macro-fat: #A78BFA;
+
   --error-ink: #FCA5A5;
   --error-border: rgba(248, 113, 113, 0.45);
   --error-bg: rgba(239, 68, 68, 0.14);
 
   accent-color: var(--accent-vital);
-  scrollbar-color: #364940 var(--bg-canvas);
+  scrollbar-color: #343946 var(--bg-canvas);
 }
 
 @theme inline {
   --font-sans: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-plus-jakarta), sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-space-grotesk), var(--font-plus-jakarta), sans-serif;
 }
 
 html,
@@ -50,7 +65,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Safe-area padding for iPhone PWA (notch / Dynamic Island / home indicator) */
 .pt-safe {
   padding-top: max(0.75rem, env(safe-area-inset-top));
 }
@@ -58,7 +72,7 @@ body {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
-/* Native <dialog> modal: scoped to [open], never unconditional display on dialog */
+/* Native <dialog> modal: scoped to [open] */
 dialog.joule-sheet {
   margin: auto auto 0 auto;
   padding: 0;
@@ -81,7 +95,6 @@ dialog.joule-sheet[open] {
   flex-direction: column;
 }
 
-/* MANDATORY (modern-web-guidance: prevent-page-scroll-under-modal-dialog) */
 dialog:modal {
   overscroll-behavior: contain;
 }
@@ -89,11 +102,10 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(2, 6, 4, 0.72);
-  backdrop-filter: blur(4px);
+  background-color: rgba(4, 5, 7, 0.76);
+  backdrop-filter: blur(5px);
 }
 
-/* Deferred form validation (modern-web-guidance: validate-input-after-interaction) */
 .joule-input {
   width: 100%;
   border-radius: 0.75rem;
@@ -107,7 +119,7 @@ dialog::backdrop {
 }
 
 .joule-input::placeholder {
-  color: #62756B;
+  color: #5E6573;
 }
 
 .joule-input:focus-visible {
