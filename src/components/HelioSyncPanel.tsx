@@ -39,8 +39,32 @@ export function HelioSyncPanel({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
+  const [repairingToken, setRepairingToken] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const isPlaceholderToken =
+    mode === "supabase" && profile.webhook_token === "joule-local-dev-token";
+
+  const repairPersonalToken = async () => {
+    setRepairingToken(true);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/profile", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Could not generate personal webhook token.");
+        return;
+      }
+      await onRefresh();
+      setFeedback("Personal cloud webhook token generated! Copy the new Quick Shortcut URL below.");
+    } catch {
+      setError("Network error while generating your personal token.");
+    } finally {
+      setRepairingToken(false);
+    }
+  };
 
   const [manualActive, setManualActive] = useState(
     String(health?.active_calories ?? 0)
@@ -292,6 +316,29 @@ export function HelioSyncPanel({
 
         {/* Webhook credentials */}
         <div className="mt-4 space-y-2.5">
+          {isPlaceholderToken && (
+            <div className="rounded-2xl border border-orange-500/35 bg-[var(--accent-burn-soft)] p-3.5 text-xs text-[var(--ink-primary)]">
+              <p className="font-bold text-[var(--accent-burn)]">
+                Personal token not initialized yet
+              </p>
+              <p className="mt-1 text-[var(--ink-muted)]">
+                Your profile is still showing the local dev placeholder token. Tap below to generate your real Supabase webhook token, then copy the updated URL into your iPhone Shortcut.
+              </p>
+              <button
+                type="button"
+                disabled={repairingToken}
+                onClick={() => void repairPersonalToken()}
+                className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-burn)] px-3.5 py-2 text-xs font-bold text-[#1A0A00] hover:bg-orange-300 disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${repairingToken ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                {repairingToken ? "Generating..." : "Generate personal token"}
+              </button>
+            </div>
+          )}
+
           <div className="rounded-2xl bg-[var(--bg-canvas)] p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[var(--accent-vital)]">

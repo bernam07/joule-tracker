@@ -11,7 +11,7 @@ create table if not exists public.profiles (
   carbs_goal_g integer not null default 220 check (carbs_goal_g between 0 and 1000),
   fat_goal_g integer not null default 65 check (fat_goal_g between 10 and 300),
   add_active_calories boolean not null default true,
-  webhook_token text unique not null default encode(gen_random_bytes(24), 'hex'),
+  webhook_token text unique not null default encode(extensions.gen_random_bytes(24), 'hex'),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -66,7 +66,7 @@ create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions
 as $$
 begin
   insert into public.profiles (id)
