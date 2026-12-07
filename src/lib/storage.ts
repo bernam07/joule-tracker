@@ -71,7 +71,7 @@ export async function loadProfile(): Promise<{
 
     // Self-heal missing profile row (e.g. account created before schema.sql ran)
     try {
-      const res = await fetch("/api/profile");
+      const res = await fetch("/api/profile", { method: "POST" });
       if (res.ok) {
         const json = (await res.json()) as { profile: UserProfile | null };
         if (json.profile) {

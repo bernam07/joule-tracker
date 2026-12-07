@@ -9,7 +9,7 @@ import {
  * Ensures the signed-in user has a row in public.profiles (with a real webhook_token),
  * healing accounts created before schema.sql was executed.
  */
-export async function GET() {
+export async function POST() {
   if (!isSupabaseServerConfigured()) {
     return NextResponse.json({ profile: null, mode: "local" });
   }
