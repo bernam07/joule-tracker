@@ -115,6 +115,92 @@ function sumMetric(raw: unknown): number {
   return nums.reduce((acc, n) => acc + n, 0);
 }
 
+function parseSleepToMinutes(raw: unknown, preferHours: boolean): number {
+  const tokens: unknown[] = [];
+
+  const collect = (val: unknown) => {
+    if (val === null || val === undefined || val === "") return;
+    if (Array.isArray(val)) {
+      val.forEach(collect);
+      return;
+    }
+    if (typeof val === "object") {
+      const obj = val as Record<string, unknown>;
+      collect(obj.duration ?? obj.totalSleep ?? obj.qty ?? obj.value);
+      return;
+    }
+    if (typeof val === "string") {
+      val
+        .split(/[\r\n;]+/)
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .forEach((line) => tokens.push(line));
+      return;
+    }
+    tokens.push(val);
+  };
+
+  collect(raw);
+  if (tokens.length === 0) return 0;
+
+  let explicitMinutes = 0;
+  let plainNumericSum = 0;
+
+  for (const token of tokens) {
+    if (typeof token === "number") {
+      if (Number.isFinite(token) && token > 0) plainNumericSum += token;
+      continue;
+    }
+    if (typeof token !== "string") continue;
+
+    // HH:MM:SS (e.g. "01:15:30")
+    const hms = token.match(/^(\d{1,2}):(\d{2}):(\d{2})$/);
+    if (hms) {
+      explicitMinutes += Number(hms[1]) * 60 + Number(hms[2]) + Number(hms[3]) / 60;
+      continue;
+    }
+
+    // H:MM (e.g. "5:56")
+    const hm = token.match(/^(\d{1,2}):(\d{2})$/);
+    if (hm) {
+      explicitMinutes += Number(hm[1]) * 60 + Number(hm[2]);
+      continue;
+    }
+
+    // Textual units: "1 hr, 15 min", "5h 56m", "42 min", "1800 sec", "2 horas 10 minutos"
+    const lower = token.toLowerCase();
+    const hrMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(?:hours?|hrs?|horas?|h)\b/);
+    const minMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(?:minutes?|mins?|minutos?|m)\b/);
+    const secMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(?:seconds?|secs?|segundos?|s)\b/);
+
+    if (hrMatch || minMatch || secMatch) {
+      const hrs = hrMatch ? Number(hrMatch[1].replace(",", ".")) : 0;
+      const mins = minMatch ? Number(minMatch[1].replace(",", ".")) : 0;
+      const secs = secMatch ? Number(secMatch[1].replace(",", ".")) : 0;
+      explicitMinutes += hrs * 60 + mins + secs / 60;
+      continue;
+    }
+
+    const n = parseSingleNumber(token);
+    if (n !== null && n > 0) {
+      plainNumericSum += n;
+    }
+  }
+
+  let numericMinutes = 0;
+  if (plainNumericSum > 0) {
+    if (plainNumericSum > 1440) {
+      numericMinutes = plainNumericSum / 60; // seconds -> minutes
+    } else if (preferHours && plainNumericSum <= 24) {
+      numericMinutes = plainNumericSum * 60; // hours -> minutes
+    } else {
+      numericMinutes = plainNumericSum; // minutes
+    }
+  }
+
+  return explicitMinutes + numericMinutes;
+}
+
 function latestMetric(raw: unknown): number | null {
   const nums = extractNumbers(raw).filter((n) => n > 0);
   if (nums.length === 0) return null;
@@ -214,17 +300,19 @@ function normalizePayload(body: Record<string, unknown>): HealthDailyMetrics {
   }));
 
   let sleepMinutes: number | null = null;
+  const rawSleepSec = body.sleep_seconds;
   const rawSleepMin = body.sleep_minutes;
   const rawSleepHrs = body.sleep_hours ?? body.sleep;
-  if (rawSleepMin !== undefined && rawSleepMin !== null && rawSleepMin !== "") {
-    const mins = Math.round(sumMetric(rawSleepMin));
+
+  if (rawSleepSec !== undefined && rawSleepSec !== null && rawSleepSec !== "") {
+    const secs = sumMetric(rawSleepSec);
+    if (secs > 0) sleepMinutes = Math.round(secs / 60);
+  } else if (rawSleepMin !== undefined && rawSleepMin !== null && rawSleepMin !== "") {
+    const mins = Math.round(parseSleepToMinutes(rawSleepMin, false));
     if (mins > 0) sleepMinutes = mins;
   } else if (rawSleepHrs !== undefined && rawSleepHrs !== null && rawSleepHrs !== "") {
-    const val = sumMetric(rawSleepHrs);
-    if (val > 0) {
-      // Auto-detect hours (<= 24) vs minutes (> 24)
-      sleepMinutes = val > 24 ? Math.round(val) : Math.round(val * 60);
-    }
+    const mins = Math.round(parseSleepToMinutes(rawSleepHrs, true));
+    if (mins > 0) sleepMinutes = mins;
   }
 
   // Clamp resting_hr to DB CHECK constraint (25..220) or null
