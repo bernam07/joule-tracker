@@ -1,0 +1,24 @@
+{
+  "name": "Joule — Registo de Calorias & Helio Strap",
+  "short_name": "Joule",
+  "description": "PWA pessoal de tracking de calorias com deteção por foto (IA), código de barras e sincronização Amazfit Helio Strap via Apple Health.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F7F8F5",
+  "theme_color": "#132019",
+  "lang": "pt-PT",
+  "icons": [
+    {
+      "src": "/icon",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/apple-icon",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
