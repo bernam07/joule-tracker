@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Flame, Footprints, Heart, Moon } from "lucide-react";
+import { ChevronRight, Dumbbell, Flame, Footprints, Heart, Moon } from "lucide-react";
 import { formatSleepMinutes } from "@/lib/date";
 import type {
   FoodEntry,
@@ -245,6 +245,14 @@ export function EnergyLedger({
                   {health.resting_hr}
                 </strong>
                 <span className="text-[var(--ink-muted)]">bpm</span>
+              </span>
+            ) : null}
+            {health.workouts && health.workouts.length > 0 ? (
+              <span className="inline-flex items-center gap-1 text-[var(--accent-vital)]">
+                <Dumbbell className="h-3.5 w-3.5" aria-hidden="true" />
+                <strong className="font-display font-semibold">
+                  {health.workouts.length}
+                </strong>
               </span>
             ) : null}
           </div>

@@ -31,7 +31,8 @@ export interface WorkoutItem {
   name: string;
   duration_min: number;
   calories: number;
-  started_at?: string;
+  distance_km?: number | null;
+  started_at?: string | null;
 }
 
 export interface HealthDailyMetrics {

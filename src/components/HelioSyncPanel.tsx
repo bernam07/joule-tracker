@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Copy,
+  Dumbbell,
   FileUp,
   Flame,
   Footprints,
@@ -11,6 +12,7 @@ import {
   Moon,
   RefreshCw,
   Smartphone,
+  Timer,
 } from "lucide-react";
 import { formatReadableDate, formatSleepMinutes } from "@/lib/date";
 import { parseZeppCsv } from "@/lib/zepp-csv";
@@ -191,6 +193,28 @@ export function HelioSyncPanel({
     }
   }, [health?.synced_at]);
 
+  const workouts = health?.workouts ?? [];
+  const totalWorkoutMin = workouts.reduce((s, w) => s + (w.duration_min || 0), 0);
+  const totalWorkoutKcal = workouts.reduce((s, w) => s + (w.calories || 0), 0);
+
+  const formatWorkoutTime = (raw?: string | null): string | null => {
+    if (!raw) return null;
+    const hm = raw.match(/(\d{1,2}:\d{2})/);
+    if (hm) return hm[1];
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) {
+      return new Intl.DateTimeFormat("en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }).format(parsed);
+    }
+    return null;
+  };
+
+  const isStrengthWorkout = (name: string) =>
+    /strength|weight|gym|lift|resist|força|muscul/i.test(name);
+
   return (
     <div className="space-y-4">
       {/* Primary Strap Telemetry Sheet */}
@@ -315,6 +339,84 @@ export function HelioSyncPanel({
         )}
       </section>
 
+      {/* Workouts logged on this day */}
+      {workouts.length > 0 && (
+        <section
+          aria-label="Workouts"
+          className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+        >
+          <div className="flex items-baseline justify-between gap-2 border-b border-[var(--border-hairline)] px-5 py-3.5">
+            <h2 className="text-sm font-bold text-[var(--ink-primary)]">
+              Workouts
+            </h2>
+            <span className="font-display text-xs font-semibold text-[var(--ink-muted)] tabular-nums">
+              {workouts.length} {workouts.length === 1 ? "session" : "sessions"}
+              {totalWorkoutMin > 0 ? ` — ${totalWorkoutMin} min` : ""}
+              {totalWorkoutKcal > 0 ? ` — ${totalWorkoutKcal} kcal` : ""}
+            </span>
+          </div>
+
+          <ul className="divide-y divide-[var(--border-hairline)]/70">
+            {workouts.map((w, idx) => {
+              const startLabel = formatWorkoutTime(w.started_at);
+              const strength = isStrengthWorkout(w.name);
+              return (
+                <li
+                  key={`${w.name}-${idx}`}
+                  className="flex items-center justify-between gap-3 px-5 py-3.5"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div
+                      aria-hidden="true"
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                        strength
+                          ? "bg-[var(--accent-vital-soft)] text-[var(--accent-vital)]"
+                          : "bg-sky-500/15 text-sky-400"
+                      }`}
+                    >
+                      {strength ? (
+                        <Dumbbell className="h-4 w-4" />
+                      ) : (
+                        <Footprints className="h-4 w-4" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[var(--ink-primary)]">
+                        {w.name}
+                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[var(--ink-muted)] tabular-nums">
+                        {w.duration_min > 0 && (
+                          <span className="inline-flex items-center gap-1">
+                            <Timer className="h-3 w-3" aria-hidden="true" />
+                            {w.duration_min} min
+                          </span>
+                        )}
+                        {w.distance_km && w.distance_km > 0 ? (
+                          <span>{w.distance_km.toFixed(2)} km</span>
+                        ) : null}
+                        {startLabel && <span>{startLabel}</span>}
+                      </div>
+                    </div>
+                  </div>
+
+                  {w.calories > 0 && (
+                    <div className="shrink-0 text-right tabular-nums">
+                      <span className="font-display text-base font-bold text-[var(--accent-vital)]">
+                        {w.calories}
+                      </span>
+                      <span className="ml-1 text-xs text-[var(--ink-muted)]">
+                        kcal
+                      </span>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       {/* Progressive Disclosure: auto-collapsed once data is already syncing! */}
       <details
         open={!health || isPlaceholderToken}
@@ -394,7 +496,7 @@ export function HelioSyncPanel({
             </li>
             <li>
               <strong className="text-[var(--ink-primary)]">2. Apple Shortcuts:</strong>{" "}
-              Find today&apos;s Active Energy, Steps, Resting Heart Rate, and Sleep (<em>Duration</em>, excluding Awake &amp; In Bed), then <strong>POST</strong> JSON (<code>active_calories</code>, <code>steps</code>, <code>resting_hr</code>, <code>sleep_minutes</code>) to the URL above.
+              Find today&apos;s Active Energy, Steps, Resting Heart Rate, Sleep (<em>Duration</em>), and optionally <strong>Workouts</strong>, then <strong>POST</strong> JSON (<code>active_calories</code>, <code>steps</code>, <code>resting_hr</code>, <code>sleep_minutes</code>, plus <code>workout_names</code>, <code>workout_durations</code>, <code>workout_calories</code>) to the URL above.
             </li>
             <li>
               <strong className="text-[var(--ink-primary)]">3. Hands-free trigger:</strong>{" "}

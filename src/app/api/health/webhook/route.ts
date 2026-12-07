@@ -216,6 +216,96 @@ function latestMetric(raw: unknown): number | null {
   return nums[nums.length - 1];
 }
 
+function splitLines(raw: unknown): string[] {
+  if (raw === null || raw === undefined || raw === "") return [];
+  if (Array.isArray(raw)) {
+    return raw.flatMap((v) => splitLines(v));
+  }
+  if (typeof raw === "number") {
+    return Number.isFinite(raw) ? [String(raw)] : [];
+  }
+  if (typeof raw === "string") {
+    return raw
+      .split(/[\r\n;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+/**
+ * Zips parallel iOS Shortcuts fields (workout_names, workout_durations, workout_calories,
+ * workout_distances, workout_starts) OR parses a standard workouts JSON array.
+ * Lets users add Workouts in Apple Shortcuts with ONE "Find Health Samples" block and zero loops!
+ */
+function parseWorkoutsFromBody(body: Record<string, unknown>): WorkoutItem[] {
+  if (Array.isArray(body.workouts) && body.workouts.length > 0) {
+    const parsedList: WorkoutItem[] = [];
+    for (const entry of body.workouts) {
+      if (!entry || typeof entry !== "object") continue;
+      const w = entry as Record<string, unknown>;
+      const rawDur = w.duration_min ?? w.duration;
+      const durationMin = Math.round(parseSleepToMinutes(rawDur, false));
+      const calories = Math.round(sumMetric(w.calories ?? w.energy));
+      const distRaw = parseSingleNumber(w.distance_km ?? w.distance);
+      const distanceKm =
+        distRaw !== null && distRaw > 0
+          ? Math.round((distRaw > 100 ? distRaw / 1000 : distRaw) * 100) / 100
+          : null;
+      parsedList.push({
+        name: String(w.name || "Workout").trim() || "Workout",
+        duration_min: Math.max(0, durationMin),
+        calories: Math.max(0, calories),
+        distance_km: distanceKm,
+        started_at:
+          typeof w.started_at === "string" && w.started_at.trim()
+            ? w.started_at.trim()
+            : null,
+      });
+    }
+    return parsedList;
+  }
+
+  const names = splitLines(body.workout_names ?? body.workout_name);
+  const durations = splitLines(body.workout_durations ?? body.workout_duration);
+  const caloriesList = splitLines(body.workout_calories ?? body.workout_energy);
+  const distances = splitLines(body.workout_distances ?? body.workout_distance);
+  const starts = splitLines(body.workout_starts ?? body.workout_start);
+
+  const count = Math.max(names.length, durations.length, caloriesList.length);
+  if (count === 0) return [];
+
+  const out: WorkoutItem[] = [];
+  for (let i = 0; i < count; i++) {
+    const rawName = names[i]?.trim();
+    const rawDur = durations[i];
+    const rawCal = caloriesList[i];
+    const rawDist = distances[i];
+    const rawStart = starts[i]?.trim();
+
+    const durationMin = rawDur ? Math.round(parseSleepToMinutes(rawDur, false)) : 0;
+    const calories = rawCal ? Math.round(parseSingleNumber(rawCal) ?? 0) : 0;
+    const distNum = rawDist ? parseSingleNumber(rawDist) : null;
+    // If distance > 100, assume meters -> convert to km
+    const distanceKm =
+      distNum !== null && distNum > 0
+        ? Math.round((distNum > 100 ? distNum / 1000 : distNum) * 100) / 100
+        : null;
+
+    if (!rawName && durationMin === 0 && calories === 0) continue;
+
+    out.push({
+      name: rawName || "Workout",
+      duration_min: Math.max(0, durationMin),
+      calories: Math.max(0, calories),
+      distance_km: distanceKm,
+      started_at: rawStart || null,
+    });
+  }
+
+  return out;
+}
+
 /**
  * Normalizes payloads from:
  * 1) Apple iOS Shortcuts (flat JSON or Form body, resilient to PT commas, units & sample lists)
@@ -300,13 +390,7 @@ function normalizePayload(body: Record<string, unknown>): HealthDailyMetrics {
   }
 
   // Case 1: Flat payload from Apple Shortcuts
-  const workoutsRaw = Array.isArray(body.workouts) ? body.workouts : [];
-  const workouts: WorkoutItem[] = workoutsRaw.map((w: Record<string, unknown>) => ({
-    name: String(w.name || "Workout"),
-    duration_min: Math.round(sumMetric(w.duration_min ?? w.duration)),
-    calories: Math.round(sumMetric(w.calories)),
-    started_at: typeof w.started_at === "string" ? w.started_at : undefined,
-  }));
+  const workouts = parseWorkoutsFromBody(body);
 
   let sleepMinutes: number | null = null;
   const rawSleepSec = body.sleep_seconds;
