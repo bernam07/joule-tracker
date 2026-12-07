@@ -352,7 +352,7 @@ export function HelioSyncPanel({
               1
             </span>
             <span>
-              In the <strong>Zepp</strong> app: go to <em>Profile → Add accounts → Apple Health</em> and enable writing Active Energy, Steps, Sleep, and Heart Rate.
+              In the <strong>Zepp</strong> app: go to <em>Profile → Third-Party Account Linking (or Add accounts) → Apple Health</em> and tap Connect. If iOS only shows Read permissions, disconnect and reconnect from inside Zepp (or reinstall Zepp once) so iOS triggers the full Write prompt, then tap <strong>Turn On All</strong>.
             </span>
           </li>
           <li className="flex gap-2.5">

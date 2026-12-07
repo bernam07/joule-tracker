@@ -375,7 +375,7 @@ export function PhotoAnalyzerModal({
                         onChange={(e) =>
                           updateItemGrams(idx, Number(e.target.value))
                         }
-                        className="w-20 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 font-semibold text-[var(--ink-primary)]"
+                        className="w-20 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-1 text-base font-semibold text-[var(--ink-primary)]"
                       />
                       g
                     </label>
