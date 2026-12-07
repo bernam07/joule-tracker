@@ -74,15 +74,18 @@ const MEAL_RESPONSE_SCHEMA = {
   required: ["meal_summary", "items", "total_calories"],
 };
 
-const DEFAULT_OPENROUTER_MODELS = [
+// Verified live vision-capable :free models on OpenRouter
+const DEFAULT_OPENROUTER_VISION_MODELS = [
   "google/gemma-4-31b-it:free",
+  "google/gemma-4-26b-a4b-it:free",
   "nvidia/nemotron-3.5-super-vl:free",
-  "qwen/qwen3.8-27b:free",
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
   "openrouter/free",
 ];
 
 function buildUserPrompt(contextNote?: string): string {
   return [
+    SYSTEM_INSTRUCTION,
     "Analyze this meal photo and estimate the calories and macronutrients for every visible food item.",
     "Be realistic with portion sizes and account for likely cooking fats or dressings (e.g. olive oil, butter, sauces), noting them briefly.",
     "Return all names and notes in English.",
@@ -159,60 +162,85 @@ async function analyzeWithOpenRouter(
     .map((m) => m.trim())
     .filter(Boolean);
 
-  const modelsList = Array.from(
+  const modelsToTry = Array.from(
     new Set([
       ...(envPrimary ? [envPrimary] : []),
-      ...(envFallbacks.length > 0 ? envFallbacks : DEFAULT_OPENROUTER_MODELS),
+      ...envFallbacks,
+      ...DEFAULT_OPENROUTER_VISION_MODELS,
     ])
   );
 
-  const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
-      "X-Title": "Joule PWA",
-    },
-    body: JSON.stringify({
-      model: modelsList[0],
-      models: modelsList,
-      temperature: 0.2,
-      messages: [
-        { role: "system", content: SYSTEM_INSTRUCTION },
-        {
-          role: "user",
-          content: [
-            { type: "text", text: userPrompt },
+  const attemptErrors: string[] = [];
+
+  for (const model of modelsToTry) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 22000);
+
+      const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+          "HTTP-Referer": process.env.NEXT_PUBLIC_APP_URL || "https://joule-tracker.vercel.app",
+          "X-Title": "Joule PWA",
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model,
+          temperature: 0.2,
+          // Keep instructions inside the user turn for 100% compatibility with Gemma & vision models
+          messages: [
             {
-              type: "image_url",
-              image_url: {
-                url: `data:${mimeType};base64,${cleanBase64}`,
-              },
+              role: "user",
+              content: [
+                { type: "text", text: userPrompt },
+                {
+                  type: "image_url",
+                  image_url: {
+                    url: `data:${mimeType};base64,${cleanBase64}`,
+                  },
+                },
+              ],
             },
           ],
-        },
-      ],
-    }),
-  });
+        }),
+      }).finally(() => clearTimeout(timeout));
 
-  if (!response.ok) {
-    const errText = await response.text().catch(() => "");
-    throw new Error(`OpenRouter HTTP ${response.status}: ${errText.slice(0, 200)}`);
+      if (!response.ok) {
+        const errText = await response.text().catch(() => "");
+        attemptErrors.push(`${model} (${response.status}): ${errText.slice(0, 120)}`);
+        continue;
+      }
+
+      const json = (await response.json()) as {
+        model?: string;
+        choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
+      };
+
+      const rawContent = json.choices?.[0]?.message?.content;
+      const content =
+        typeof rawContent === "string"
+          ? rawContent
+          : Array.isArray(rawContent)
+            ? rawContent.map((p) => p.text || "").join("\n")
+            : "";
+
+      if (!content.trim()) {
+        attemptErrors.push(`${model}: empty response`);
+        continue;
+      }
+
+      const parsed = extractJsonObject(content);
+      return sanitizeResult(parsed, "openrouter", json.model || model);
+    } catch (err) {
+      attemptErrors.push(
+        `${model}: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
   }
 
-  const json = (await response.json()) as {
-    model?: string;
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-
-  const content = json.choices?.[0]?.message?.content;
-  if (!content) {
-    throw new Error("OpenRouter returned an empty response.");
-  }
-
-  const parsed = extractJsonObject(content);
-  return sanitizeResult(parsed, "openrouter", json.model || modelsList[0]);
+  throw new Error(attemptErrors.slice(0, 3).join(" | "));
 }
 
 async function analyzeWithGemini(
@@ -264,7 +292,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "No AI API key configured on the server. Add OPENROUTER_API_KEY and/or GEMINI_API_KEY to your environment variables.",
+            "No AI API key configured on the server. Add OPENROUTER_API_KEY and/or GEMINI_API_KEY in Vercel Environment Variables.",
         },
         { status: 503 }
       );
@@ -325,10 +353,10 @@ export async function POST(request: NextRequest) {
     }
 
     console.error("[analyze-meal] all providers failed:", errors);
+    const briefDetail = errors[0]?.slice(0, 180) || "Upstream vision error";
     return NextResponse.json(
       {
-        error:
-          "All vision providers hit a rate limit or failed temporarily. Please try again in a moment.",
+        error: `Vision analysis failed (${briefDetail}).`,
       },
       { status: 502 }
     );

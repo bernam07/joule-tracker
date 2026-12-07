@@ -49,7 +49,8 @@ const RESPONSE_SCHEMA = {
 
 const DEFAULT_OPENROUTER_TEXT_MODELS = [
   "google/gemma-4-31b-it:free",
-  "qwen/qwen3.8-27b:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "nvidia/nemotron-3.5-super-vl:free",
   "openrouter/free",
 ];
 
@@ -153,39 +154,45 @@ export async function POST(request: NextRequest) {
           const modelsList = Array.from(
             new Set([
               ...(primary ? [primary] : []),
-              ...(fallbacks.length > 0 ? fallbacks : DEFAULT_OPENROUTER_TEXT_MODELS),
+              ...fallbacks,
+              ...DEFAULT_OPENROUTER_TEXT_MODELS,
             ])
           );
 
-          const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${openRouterKey}`,
-              "Content-Type": "application/json",
-              "HTTP-Referer": process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
-              "X-Title": "Joule PWA",
-            },
-            body: JSON.stringify({
-              model: modelsList[0],
-              models: modelsList,
-              temperature: 0.2,
-              messages: [
-                { role: "system", content: SYSTEM_INSTRUCTION },
-                { role: "user", content: prompt },
-              ],
-            }),
-          });
-
-          if (!res.ok) throw new Error(`OpenRouter HTTP ${res.status}`);
-          const json = (await res.json()) as {
-            model?: string;
-            choices?: Array<{ message?: { content?: string } }>;
-          };
-          const content = json.choices?.[0]?.message?.content;
-          if (!content) throw new Error("Empty OpenRouter response");
-          return NextResponse.json(
-            sanitize(extractJson(content), "openrouter", json.model || modelsList[0])
-          );
+          let succeeded: PhotoAnalysisResult | null = null;
+          for (const model of modelsList) {
+            try {
+              const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${openRouterKey}`,
+                  "Content-Type": "application/json",
+                  "HTTP-Referer": process.env.NEXT_PUBLIC_APP_URL || "https://joule-tracker.vercel.app",
+                  "X-Title": "Joule PWA",
+                },
+                body: JSON.stringify({
+                  model,
+                  temperature: 0.2,
+                  messages: [
+                    { role: "user", content: `${SYSTEM_INSTRUCTION}\n${prompt}` },
+                  ],
+                }),
+              });
+              if (!res.ok) continue;
+              const json = (await res.json()) as {
+                model?: string;
+                choices?: Array<{ message?: { content?: string } }>;
+              };
+              const content = json.choices?.[0]?.message?.content;
+              if (!content) continue;
+              succeeded = sanitize(extractJson(content), "openrouter", json.model || model);
+              break;
+            } catch {
+              continue;
+            }
+          }
+          if (!succeeded) throw new Error("All OpenRouter models failed");
+          return NextResponse.json(succeeded);
         } else {
           const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
           const client = new GoogleGenAI({ apiKey: geminiKey! });
