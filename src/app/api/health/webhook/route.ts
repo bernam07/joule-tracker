@@ -335,9 +335,19 @@ export async function POST(request: NextRequest) {
         .from("profiles")
         .select("id")
         .eq("webhook_token", token)
-        .single();
+        .maybeSingle();
 
-      if (profileErr || !profile) {
+      if (profileErr) {
+        console.error("[health/webhook] profile lookup error:", profileErr);
+        return NextResponse.json(
+          {
+            error: `Supabase permission/query error: ${profileErr.message}`,
+          },
+          { status: 500 }
+        );
+      }
+
+      if (!profile) {
         return NextResponse.json(
           {
             error:

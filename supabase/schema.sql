@@ -90,6 +90,10 @@ create policy "Users can view own profile"
   on public.profiles for select
   using (auth.uid() = id);
 
+create policy "Users can insert own profile"
+  on public.profiles for insert
+  with check (auth.uid() = id);
+
 create policy "Users can update own profile"
   on public.profiles for update
   using (auth.uid() = id)
@@ -104,3 +108,9 @@ create policy "Users can manage own health metrics"
   on public.health_daily_metrics for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+-- 6. Permissões explícitas de schema e tabelas para authenticated e service_role
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete on table public.profiles to authenticated, service_role;
+grant select, insert, update, delete on table public.food_entries to authenticated, service_role;
+grant select, insert, update, delete on table public.health_daily_metrics to authenticated, service_role;
