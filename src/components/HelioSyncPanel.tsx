@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   Check,
@@ -38,7 +38,7 @@ export function HelioSyncPanel({
 }: HelioSyncPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [testing, setTesting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [repairingToken, setRepairingToken] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +77,15 @@ export function HelioSyncPanel({
     health?.resting_hr ? String(health.resting_hr) : ""
   );
 
+  useEffect(() => {
+    setManualActive(String(health?.active_calories ?? 0));
+    setManualSteps(String(health?.steps ?? 0));
+    setManualSleepHrs(
+      health?.sleep_minutes ? (health.sleep_minutes / 60).toFixed(1) : ""
+    );
+    setManualRhr(health?.resting_hr ? String(health.resting_hr) : "");
+  }, [health]);
+
   const webhookUrl = useMemo(() => {
     if (typeof window === "undefined") return "/api/health/webhook";
     return `${window.location.origin}/api/health/webhook`;
@@ -109,35 +118,17 @@ export function HelioSyncPanel({
     2
   );
 
-  const runWebhookTest = async () => {
-    setTesting(true);
+  const handleRefreshNow = async () => {
+    setRefreshing(true);
     setError(null);
     setFeedback(null);
     try {
-      const res = await fetch("/api/health/webhook", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Webhook-Token": profile.webhook_token,
-        },
-        body: samplePayload,
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Webhook test failed.");
-        return;
-      }
-      if (data.metrics) {
-        await onSaveHealth(data.metrics as HealthDailyMetrics);
-      }
       await onRefresh();
-      setFeedback(
-        "Test sync received (+420 active kcal, 8,650 steps, 7h 24m sleep)."
-      );
+      setFeedback("Synced latest metrics from cloud.");
     } catch {
-      setError("Network error while testing the sync endpoint.");
+      setError("Could not refresh metrics right now.");
     } finally {
-      setTesting(false);
+      setRefreshing(false);
     }
   };
 
@@ -215,15 +206,15 @@ export function HelioSyncPanel({
           </div>
           <button
             type="button"
-            disabled={testing}
-            onClick={() => void runWebhookTest()}
+            disabled={refreshing}
+            onClick={() => void handleRefreshNow()}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent-vital-soft)] px-3 py-2 text-xs font-bold text-[var(--accent-vital)] hover:bg-emerald-500/25 disabled:opacity-60"
           >
             <RefreshCw
-              className={`h-3.5 w-3.5 ${testing ? "animate-spin" : ""}`}
+              className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
               aria-hidden="true"
             />
-            Test sync
+            Refresh
           </button>
         </div>
 

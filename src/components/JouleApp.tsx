@@ -156,6 +156,25 @@ export function JouleApp() {
     void refreshAll();
   }, [refreshAll]);
 
+  // Auto-refresh whenever returning to the iPhone PWA from Shortcuts/Zepp or switching tabs
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void refreshAll();
+      }
+    };
+    const handleFocus = () => {
+      void refreshAll();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [refreshAll]);
+
   const handleSaveEntries = async (
     newEntries: Omit<FoodEntry, "id" | "created_at">[]
   ) => {
@@ -283,7 +302,12 @@ export function JouleApp() {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => {
+                setActiveTab(tab.id);
+                if (tab.id === "today" || tab.id === "helio") {
+                  void refreshAll();
+                }
+              }}
               aria-current={active ? "page" : undefined}
               className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors ${
                 active
