@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Cloud, LogIn, LogOut, Share, ShieldCheck } from "lucide-react";
 import {
   createSupabaseBrowserClient,
@@ -16,6 +16,44 @@ interface SettingsPanelProps {
   onAuthChange: () => Promise<void>;
 }
 
+interface MacroSplit {
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+const MACRO_PRESETS: Array<{ label: string; split: MacroSplit }> = [
+  { label: "Balanced 30/40/30", split: { protein: 30, carbs: 40, fat: 30 } },
+  { label: "High Protein 35/40/25", split: { protein: 35, carbs: 40, fat: 25 } },
+  { label: "Lean Cut 40/35/25", split: { protein: 40, carbs: 35, fat: 25 } },
+  { label: "Low Carb 35/20/45", split: { protein: 35, carbs: 20, fat: 45 } },
+];
+
+function deriveSplitFromProfile(p: UserProfile): MacroSplit {
+  const pKcal = Math.max(0, p.protein_goal_g) * 4;
+  const cKcal = Math.max(0, p.carbs_goal_g) * 4;
+  const fKcal = Math.max(0, p.fat_goal_g) * 9;
+  const total = pKcal + cKcal + fKcal;
+
+  if (total <= 0) {
+    return { protein: 30, carbs: 40, fat: 30 };
+  }
+
+  const protein = Math.round((pKcal / total) * 100);
+  const carbs = Math.round((cKcal / total) * 100);
+  const fat = Math.max(0, 100 - protein - carbs);
+  return { protein, carbs, fat };
+}
+
+function gramsFromSplit(calories: number, split: MacroSplit) {
+  const kcal = Math.max(800, calories || 2000);
+  return {
+    protein_goal_g: Math.max(20, Math.round((kcal * (split.protein / 100)) / 4)),
+    carbs_goal_g: Math.max(0, Math.round((kcal * (split.carbs / 100)) / 4)),
+    fat_goal_g: Math.max(10, Math.round((kcal * (split.fat / 100)) / 9)),
+  };
+}
+
 export function SettingsPanel({
   profile,
   mode,
@@ -24,6 +62,10 @@ export function SettingsPanel({
   onAuthChange,
 }: SettingsPanelProps) {
   const [form, setForm] = useState<UserProfile>(profile);
+  const [macroMode, setMacroMode] = useState<"percent" | "grams">("percent");
+  const [split, setSplit] = useState<MacroSplit>(() =>
+    deriveSplitFromProfile(profile)
+  );
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
@@ -36,12 +78,67 @@ export function SettingsPanel({
 
   const supabaseReady = isSupabaseConfigured();
 
+  useEffect(() => {
+    setForm(profile);
+    setSplit(deriveSplitFromProfile(profile));
+  }, [profile]);
+
+  const totalPct = split.protein + split.carbs + split.fat;
+  const pctDiff = totalPct - 100;
+  const splitValid = totalPct === 100;
+
+  const applySplit = (nextSplit: MacroSplit, nextCalories = form.daily_calorie_goal) => {
+    setSplit(nextSplit);
+    setSavedMsg(null);
+    const computed = gramsFromSplit(nextCalories, nextSplit);
+    setForm((prev) => ({
+      ...prev,
+      daily_calorie_goal: nextCalories,
+      ...computed,
+    }));
+  };
+
+  const handleCaloriesChange = (nextCalories: number) => {
+    const safeKcal = Math.max(0, nextCalories);
+    setSavedMsg(null);
+    if (macroMode === "percent" && splitValid && safeKcal >= 800) {
+      const computed = gramsFromSplit(safeKcal, split);
+      setForm((prev) => ({
+        ...prev,
+        daily_calorie_goal: safeKcal,
+        ...computed,
+      }));
+    } else {
+      setForm((prev) => ({ ...prev, daily_calorie_goal: safeKcal }));
+    }
+  };
+
+  const normalizeSplitTo100 = () => {
+    if (totalPct <= 0) {
+      applySplit({ protein: 30, carbs: 40, fat: 30 });
+      return;
+    }
+    const protein = Math.round((split.protein / totalPct) * 100);
+    const carbs = Math.round((split.carbs / totalPct) * 100);
+    const fat = Math.max(0, 100 - protein - carbs);
+    applySplit({ protein, carbs, fat });
+  };
+
   const handleSaveGoals = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (macroMode === "percent" && !splitValid) return;
+
     setSaving(true);
     setSavedMsg(null);
     try {
-      await onSaveProfile(form);
+      const payload =
+        macroMode === "percent"
+          ? {
+              ...form,
+              ...gramsFromSplit(form.daily_calorie_goal, split),
+            }
+          : form;
+      await onSaveProfile(payload);
       setSavedMsg("Targets saved.");
     } finally {
       setSaving(false);
@@ -88,6 +185,15 @@ export function SettingsPanel({
     await onAuthChange();
   };
 
+  const previewGrams =
+    macroMode === "percent"
+      ? gramsFromSplit(form.daily_calorie_goal, split)
+      : {
+          protein_goal_g: form.protein_goal_g,
+          carbs_goal_g: form.carbs_goal_g,
+          fat_goal_g: form.fat_goal_g,
+        };
+
   return (
     <div className="space-y-4">
       {/* Daily targets */}
@@ -95,100 +201,291 @@ export function SettingsPanel({
         onSubmit={handleSaveGoals}
         className="space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
       >
-        <div>
-          <h2 className="text-base font-bold text-[var(--ink-primary)]">
-            Nutrition targets
-          </h2>
-          <p className="text-xs text-[var(--ink-muted)]">
-            Set your base daily targets and choose whether Helio Strap active energy adjusts your budget.
-          </p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-[var(--ink-primary)]">
+              Nutrition targets
+            </h2>
+            <p className="text-xs text-[var(--ink-muted)]">
+              Set your daily calorie intake and macro distribution.
+            </p>
+          </div>
+
+          {/* Toggle % vs Grams */}
+          <div className="inline-flex shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 text-[11px] font-bold">
+            <button
+              type="button"
+              onClick={() => {
+                setSplit(deriveSplitFromProfile(form));
+                setMacroMode("percent");
+              }}
+              className={`rounded-lg px-2.5 py-1 ${
+                macroMode === "percent"
+                  ? "bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
+                  : "text-[var(--ink-muted)]"
+              }`}
+            >
+              % Split
+            </button>
+            <button
+              type="button"
+              onClick={() => setMacroMode("grams")}
+              className={`rounded-lg px-2.5 py-1 ${
+                macroMode === "grams"
+                  ? "bg-[var(--bg-subtle)] text-[var(--ink-primary)]"
+                  : "text-[var(--ink-muted)]"
+              }`}
+            >
+              Grams
+            </button>
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label
-              htmlFor="goal-kcal"
-              className="block text-xs font-semibold text-[var(--ink-primary)]"
-            >
-              Base calories (kcal)
-            </label>
-            <input
-              id="goal-kcal"
-              type="number"
-              min={1000}
-              max={6000}
-              step={50}
-              value={form.daily_calorie_goal}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  daily_calorie_goal: Number(e.target.value) || 2000,
-                })
-              }
-              className="joule-input mt-1 tabular-nums"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="goal-protein"
-              className="block text-xs font-semibold text-[var(--macro-protein)]"
-            >
-              Protein (g)
-            </label>
-            <input
-              id="goal-protein"
-              type="number"
-              min={30}
-              max={400}
-              step={5}
-              value={form.protein_goal_g}
-              onChange={(e) =>
-                setForm({ ...form, protein_goal_g: Number(e.target.value) || 150 })
-              }
-              className="joule-input mt-1 tabular-nums"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="goal-carbs"
-              className="block text-xs font-semibold text-[var(--macro-carbs)]"
-            >
-              Carbs (g)
-            </label>
-            <input
-              id="goal-carbs"
-              type="number"
-              min={0}
-              max={700}
-              step={5}
-              value={form.carbs_goal_g}
-              onChange={(e) =>
-                setForm({ ...form, carbs_goal_g: Number(e.target.value) || 220 })
-              }
-              className="joule-input mt-1 tabular-nums"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="goal-fat"
-              className="block text-xs font-semibold text-[var(--macro-fat)]"
-            >
-              Fat (g)
-            </label>
-            <input
-              id="goal-fat"
-              type="number"
-              min={20}
-              max={250}
-              step={5}
-              value={form.fat_goal_g}
-              onChange={(e) =>
-                setForm({ ...form, fat_goal_g: Number(e.target.value) || 65 })
-              }
-              className="joule-input mt-1 tabular-nums"
-            />
-          </div>
+        {/* Base daily calories */}
+        <div>
+          <label
+            htmlFor="goal-kcal"
+            className="block text-xs font-semibold text-[var(--ink-primary)]"
+          >
+            Total daily calorie intake (kcal)
+          </label>
+          <input
+            id="goal-kcal"
+            type="number"
+            inputMode="numeric"
+            min={800}
+            max={8000}
+            step={50}
+            value={form.daily_calorie_goal}
+            onChange={(e) => handleCaloriesChange(Number(e.target.value) || 0)}
+            className="joule-input mt-1 tabular-nums"
+          />
         </div>
+
+        {macroMode === "percent" ? (
+          <div className="space-y-3.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
+            {/* Presets */}
+            <div className="flex flex-wrap gap-1.5">
+              {MACRO_PRESETS.map((preset) => {
+                const isSelected =
+                  split.protein === preset.split.protein &&
+                  split.carbs === preset.split.carbs &&
+                  split.fat === preset.split.fat;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => applySplit(preset.split)}
+                    className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      isSelected
+                        ? "bg-[var(--accent-vital-soft)] text-[var(--accent-vital)]"
+                        : "bg-[var(--bg-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Visual stacked proportion bar */}
+            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+              <div
+                style={{
+                  width: `${totalPct > 0 ? (split.protein / totalPct) * 100 : 0}%`,
+                  backgroundColor: "var(--macro-protein)",
+                }}
+                className="h-full transition-[width] duration-200"
+              />
+              <div
+                style={{
+                  width: `${totalPct > 0 ? (split.carbs / totalPct) * 100 : 0}%`,
+                  backgroundColor: "var(--macro-carbs)",
+                }}
+                className="h-full transition-[width] duration-200"
+              />
+              <div
+                style={{
+                  width: `${totalPct > 0 ? (split.fat / totalPct) * 100 : 0}%`,
+                  backgroundColor: "var(--macro-fat)",
+                }}
+                className="h-full transition-[width] duration-200"
+              />
+            </div>
+
+            {/* Sliders for Protein, Carbs, Fat */}
+            {(
+              [
+                {
+                  key: "protein" as const,
+                  label: "Protein",
+                  color: "var(--macro-protein)",
+                  kcalPerG: 4,
+                  grams: previewGrams.protein_goal_g,
+                  min: 10,
+                  max: 65,
+                },
+                {
+                  key: "carbs" as const,
+                  label: "Carbs",
+                  color: "var(--macro-carbs)",
+                  kcalPerG: 4,
+                  grams: previewGrams.carbs_goal_g,
+                  min: 0,
+                  max: 75,
+                },
+                {
+                  key: "fat" as const,
+                  label: "Fat",
+                  color: "var(--macro-fat)",
+                  kcalPerG: 9,
+                  grams: previewGrams.fat_goal_g,
+                  min: 10,
+                  max: 65,
+                },
+              ] as const
+            ).map((item) => {
+              const pct = split[item.key];
+              const macroKcal = Math.round(
+                (form.daily_calorie_goal * pct) / 100
+              );
+              return (
+                <div key={item.key} className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-2 text-xs tabular-nums">
+                    <label
+                      htmlFor={`macro-pct-${item.key}`}
+                      className="font-bold"
+                      style={{ color: item.color }}
+                    >
+                      {item.label}
+                    </label>
+                    <span className="text-[var(--ink-muted)]">
+                      <strong className="text-[var(--ink-primary)]">
+                        {pct}%
+                      </strong>{" "}
+                      · {item.grams}g ({macroKcal} kcal)
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id={`macro-pct-${item.key}`}
+                      type="range"
+                      min={item.min}
+                      max={item.max}
+                      step={1}
+                      value={pct}
+                      onChange={(e) =>
+                        applySplit({
+                          ...split,
+                          [item.key]: Number(e.target.value),
+                        })
+                      }
+                      style={{ accentColor: item.color }}
+                      className="h-2 flex-1 cursor-pointer"
+                    />
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Total 100% check */}
+            <div className="flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-2.5 text-xs tabular-nums">
+              <span
+                className={`font-bold ${
+                  splitValid
+                    ? "text-[var(--accent-vital)]"
+                    : "text-[var(--accent-burn)]"
+                }`}
+              >
+                Total: {totalPct}%
+                {!splitValid
+                  ? ` (${pctDiff > 0 ? `+${pctDiff}% over` : `${Math.abs(pctDiff)}% left`})`
+                  : " · Ready"}
+              </span>
+              {!splitValid && (
+                <button
+                  type="button"
+                  onClick={normalizeSplitTo100}
+                  className="rounded-lg bg-[var(--accent-burn-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--accent-burn)] hover:bg-orange-500/25"
+                >
+                  Balance to 100%
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 gap-2.5">
+            <div>
+              <label
+                htmlFor="goal-protein"
+                className="block text-xs font-semibold text-[var(--macro-protein)]"
+              >
+                Protein (g)
+              </label>
+              <input
+                id="goal-protein"
+                type="number"
+                inputMode="numeric"
+                min={20}
+                max={500}
+                step={5}
+                value={form.protein_goal_g}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    protein_goal_g: Number(e.target.value) || 0,
+                  })
+                }
+                className="joule-input mt-1 tabular-nums"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="goal-carbs"
+                className="block text-xs font-semibold text-[var(--macro-carbs)]"
+              >
+                Carbs (g)
+              </label>
+              <input
+                id="goal-carbs"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={1000}
+                step={5}
+                value={form.carbs_goal_g}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    carbs_goal_g: Number(e.target.value) || 0,
+                  })
+                }
+                className="joule-input mt-1 tabular-nums"
+              />
+            </div>
+            <div>
+              <label
+                htmlFor="goal-fat"
+                className="block text-xs font-semibold text-[var(--macro-fat)]"
+              >
+                Fat (g)
+              </label>
+              <input
+                id="goal-fat"
+                type="number"
+                inputMode="numeric"
+                min={10}
+                max={300}
+                step={5}
+                value={form.fat_goal_g}
+                onChange={(e) =>
+                  setForm({ ...form, fat_goal_g: Number(e.target.value) || 0 })
+                }
+                className="joule-input mt-1 tabular-nums"
+              />
+            </div>
+          </div>
+        )}
 
         <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-[var(--bg-canvas)] p-3.5">
           <input
@@ -202,7 +499,7 @@ export function SettingsPanel({
           <span className="text-xs leading-relaxed text-[var(--ink-primary)]">
             <strong>Add Helio Strap active calories to daily budget</strong>
             <span className="block text-[var(--ink-muted)]">
-              When enabled, workouts and movement tracked on your strap automatically increase your available calories.
+              Macro targets are calculated from your base calorie intake; workouts and movement from your strap expand your daily budget.
             </span>
           </span>
         </label>
@@ -210,8 +507,8 @@ export function SettingsPanel({
         <div className="flex items-center gap-3">
           <button
             type="submit"
-            disabled={saving}
-            className="rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-sm font-bold text-[var(--bg-canvas)] hover:bg-white disabled:opacity-60"
+            disabled={saving || (macroMode === "percent" && !splitValid)}
+            className="rounded-xl bg-[var(--ink-primary)] px-4 py-2.5 text-sm font-bold text-[var(--bg-canvas)] hover:bg-white disabled:opacity-50"
           >
             {saving ? "Saving..." : "Save targets"}
           </button>
