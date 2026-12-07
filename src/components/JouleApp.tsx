@@ -7,7 +7,7 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
-  Plus,
+  Search,
   Settings,
   Sparkles,
   Trash2,
@@ -456,11 +456,11 @@ export function JouleApp() {
 
       {/* Fixed bottom thumb-zone Quick-Capture dock */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border-hairline)] bg-[var(--bg-surface)]/95 backdrop-blur-md pb-safe">
-        <div className="mx-auto grid max-w-lg grid-cols-[1.3fr_1fr_auto] gap-2 px-4 py-2.5">
+        <div className="mx-auto grid max-w-lg grid-cols-3 gap-2 px-4 py-2.5">
           <button
             type="button"
             onClick={() => setPhotoOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--ink-primary)] px-4 py-3 text-sm font-bold text-[var(--bg-canvas)] hover:bg-white active:scale-[0.99]"
+            className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-[var(--ink-primary)] px-3 py-3 text-sm font-bold text-[var(--bg-canvas)] hover:bg-white active:scale-[0.99]"
           >
             <Camera className="h-4 w-4" aria-hidden="true" />
             AI Photo
@@ -469,7 +469,7 @@ export function JouleApp() {
           <button
             type="button"
             onClick={() => setBarcodeOpen(true)}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-3 text-sm font-bold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] active:scale-[0.99]"
+            className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-3 text-sm font-bold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] active:scale-[0.99]"
           >
             <Barcode className="h-4 w-4" aria-hidden="true" />
             Barcode
@@ -478,10 +478,10 @@ export function JouleApp() {
           <button
             type="button"
             onClick={() => setManualOpen(true)}
-            aria-label="Add food manually"
-            className="inline-flex items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3.5 py-3 text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] active:scale-[0.99]"
+            className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-3 text-sm font-bold text-[var(--ink-primary)] hover:bg-[var(--bg-hover)] active:scale-[0.99]"
           >
-            <Plus className="h-5 w-5" aria-hidden="true" />
+            <Search className="h-4 w-4" aria-hidden="true" />
+            Search
           </button>
         </div>
       </div>
@@ -508,7 +508,7 @@ export function JouleApp() {
         onClose={() => setManualOpen(false)}
         loggedDate={selectedDate}
         defaultMealType={defaultMealType}
-        onSaveEntry={handleSaveSingleEntry}
+        onSaveEntries={handleSaveEntries}
       />
     </div>
   );
