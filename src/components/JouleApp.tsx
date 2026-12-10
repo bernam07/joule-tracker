@@ -465,6 +465,7 @@ export function JouleApp() {
         {activeTab === "helio" && (
           <HelioSyncPanel
             selectedDate={selectedDate}
+            onSelectDate={(iso) => setSelectedDate(iso)}
             health={health}
             profile={profile}
             mode={mode}

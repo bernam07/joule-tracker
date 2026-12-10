@@ -25,7 +25,7 @@ function todayIsoDate(): string {
 function normalizeDate(raw: unknown): string {
   if (typeof raw === "string") {
     const trimmed = raw.trim();
-    // YYYY-MM-DD or YYYY/MM/DD
+    // YYYY-MM-DD or YYYY/MM/DD (also matches ISO timestamps like 2026-12-08T14:00:00Z)
     const iso = trimmed.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
     if (iso) {
       return `${iso[1]}-${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`;
@@ -34,6 +34,15 @@ function normalizeDate(raw: unknown): string {
     const dmy = trimmed.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
     if (dmy) {
       return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
+    }
+    // Natural date strings from Apple Shortcuts (e.g. "Dec 8, 2026 at 10:00" or "8 Dec 2026")
+    const cleaned = trimmed.replace(/\s+at\s+.*$/i, "").replace(/\s+às\s+.*$/i, "");
+    const parsed = new Date(cleaned);
+    if (!Number.isNaN(parsed.getTime()) && parsed.getFullYear() >= 2020) {
+      const y = parsed.getFullYear();
+      const m = String(parsed.getMonth() + 1).padStart(2, "0");
+      const d = String(parsed.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
     }
   }
   return todayIsoDate();
@@ -523,7 +532,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const normalized = normalizePayload(body);
+    // Support both single-day payload AND multi-day batch payload ({ days: [...] })
+    const rawDays: Record<string, unknown>[] = Array.isArray(body.days)
+      ? (body.days.filter((d): d is Record<string, unknown> => Boolean(d && typeof d === "object")))
+      : [body];
+
+    const normalizedDays = rawDays.map((dayBody) => normalizePayload(dayBody));
 
     const supabaseAdmin = createSupabaseAdminClient();
     if (supabaseAdmin) {
@@ -547,45 +561,50 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "Invalid webhook token. Open Joule -> Helio / Zepp tab, refresh the page, and copy your personal token.",
+              "Invalid webhook token. Open Joule -> Strap tab, refresh the page, and copy your personal token.",
           },
           { status: 401 }
         );
       }
 
-      // Preserve existing user-logged workouts when a Shortcut sync only updates daily metrics
-      const { data: existingDay } = await supabaseAdmin
+      const dates = normalizedDays.map((d) => d.metric_date);
+      const { data: existingRows } = await supabaseAdmin
         .from("health_daily_metrics")
-        .select("workouts")
+        .select("metric_date, workouts")
         .eq("user_id", profile.id)
-        .eq("metric_date", normalized.metric_date)
-        .maybeSingle();
+        .in("metric_date", dates);
 
-      const existingWorkouts = Array.isArray(existingDay?.workouts)
-        ? (existingDay.workouts as WorkoutItem[])
-        : [];
-      const incomingReal = normalized.workouts.filter((w) => !w.auto_exercise);
-      const incomingAuto = normalized.workouts.filter((w) => w.auto_exercise);
-      const existingReal = existingWorkouts.filter((w) => !w.auto_exercise);
-      const existingAuto = existingWorkouts.filter((w) => w.auto_exercise);
+      const existingMap = new Map<string, WorkoutItem[]>();
+      for (const row of existingRows ?? []) {
+        existingMap.set(
+          String(row.metric_date),
+          Array.isArray(row.workouts) ? (row.workouts as WorkoutItem[]) : []
+        );
+      }
 
-      const mergedWorkouts: WorkoutItem[] = [
-        ...(incomingReal.length > 0 ? incomingReal : existingReal),
-        ...(incomingAuto.length > 0 ? incomingAuto : existingAuto),
-      ];
+      const finalDays: HealthDailyMetrics[] = normalizedDays.map((day) => {
+        const existingWorkouts = existingMap.get(day.metric_date) ?? [];
+        const incomingReal = day.workouts.filter((w) => !w.auto_exercise);
+        const incomingAuto = day.workouts.filter((w) => w.auto_exercise);
+        const existingReal = existingWorkouts.filter((w) => !w.auto_exercise);
+        const existingAuto = existingWorkouts.filter((w) => w.auto_exercise);
 
-      const finalMetrics: HealthDailyMetrics = {
-        ...normalized,
-        workouts: mergedWorkouts,
-      };
+        return {
+          ...day,
+          workouts: [
+            ...(incomingReal.length > 0 ? incomingReal : existingReal),
+            ...(incomingAuto.length > 0 ? incomingAuto : existingAuto),
+          ],
+        };
+      });
 
       const { error: upsertErr } = await supabaseAdmin
         .from("health_daily_metrics")
         .upsert(
-          {
+          finalDays.map((d) => ({
             user_id: profile.id,
-            ...finalMetrics,
-          },
+            ...d,
+          })),
           { onConflict: "user_id,metric_date" }
         );
 
@@ -603,7 +622,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         ok: true,
         storage: "supabase",
-        metrics: finalMetrics,
+        synced_days: finalDays.length,
+        metrics: finalDays[finalDays.length - 1],
+        days: finalDays.length > 1 ? finalDays : undefined,
       });
     }
 
@@ -620,18 +641,21 @@ export async function POST(request: NextRequest) {
     const expectedLocal = process.env.LOCAL_WEBHOOK_TOKEN || "joule-local-dev-token";
     if (token !== expectedLocal) {
       return NextResponse.json(
-        { error: "Invalid local token. Check your token in the Helio / Zepp tab." },
+        { error: "Invalid local token. Check your token in the Strap tab." },
         { status: 401 }
       );
     }
 
     const store = getLocalStore();
-    store[normalized.metric_date] = normalized;
+    for (const day of normalizedDays) {
+      store[day.metric_date] = day;
+    }
 
     return NextResponse.json({
       ok: true,
       storage: "local-memory",
-      metrics: normalized,
+      synced_days: normalizedDays.length,
+      metrics: normalizedDays[normalizedDays.length - 1],
     });
   } catch (err) {
     console.error("[health/webhook] error:", err);

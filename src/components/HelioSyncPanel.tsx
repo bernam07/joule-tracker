@@ -16,12 +16,19 @@ import {
   Timer,
   Trash2,
 } from "lucide-react";
-import { formatReadableDate, formatSleepMinutes } from "@/lib/date";
+import {
+  formatLocalDateIso,
+  formatReadableDate,
+  formatSleepMinutes,
+  shiftIsoDate,
+} from "@/lib/date";
+import { loadHealthRange } from "@/lib/storage";
 import { parseZeppCsv } from "@/lib/zepp-csv";
 import type { HealthDailyMetrics, UserProfile, WorkoutItem } from "@/types/nutrition";
 
 interface HelioSyncPanelProps {
   selectedDate: string;
+  onSelectDate: (isoDate: string) => void;
   health: HealthDailyMetrics | null;
   profile: UserProfile;
   mode: "supabase" | "local";
@@ -44,6 +51,7 @@ const WORKOUT_PRESETS = [
 
 export function HelioSyncPanel({
   selectedDate,
+  onSelectDate,
   health,
   profile,
   mode,
@@ -57,6 +65,29 @@ export function HelioSyncPanel({
   const [repairingToken, setRepairingToken] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [recentDaysMap, setRecentDaysMap] = useState<Record<string, boolean>>({});
+  const [last7Dates, setLast7Dates] = useState<string[]>([]);
+
+  useEffect(() => {
+    const today = formatLocalDateIso();
+    const dates: string[] = [];
+    for (let i = 6; i >= 0; i--) {
+      dates.push(shiftIsoDate(today, -i));
+    }
+    setLast7Dates(dates);
+
+    void loadHealthRange(dates[0], today)
+      .then((rows) => {
+        const map: Record<string, boolean> = {};
+        for (const r of rows) {
+          if (r.active_calories > 0 || r.steps > 0 || (r.sleep_minutes ?? 0) > 0) {
+            map[r.metric_date] = true;
+          }
+        }
+        setRecentDaysMap(map);
+      })
+      .catch(() => {});
+  }, [health, selectedDate]);
 
   const isPlaceholderToken =
     mode === "supabase" && profile.webhook_token === "joule-local-dev-token";
@@ -303,6 +334,56 @@ export function HelioSyncPanel({
 
   return (
     <div className="space-y-4">
+      {/* Last 7 days sync status strip */}
+      {last7Dates.length > 0 && (
+        <section
+          aria-label="Last 7 days sync status"
+          className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-3"
+        >
+          <div className="mb-2 flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
+            <span className="font-semibold text-[var(--ink-primary)]">
+              Last 7 days
+            </span>
+            <span>
+              {Object.keys(recentDaysMap).length}/7 synced
+            </span>
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {last7Dates.map((iso) => {
+              const [, m, d] = iso.split("-").map(Number);
+              const dt = new Date(Number(iso.slice(0, 4)), (m || 1) - 1, d || 1);
+              const weekday = new Intl.DateTimeFormat("en-US", {
+                weekday: "narrow",
+              }).format(dt);
+              const isSelected = iso === selectedDate;
+              const isSynced = Boolean(recentDaysMap[iso]);
+
+              return (
+                <button
+                  key={iso}
+                  type="button"
+                  onClick={() => onSelectDate(iso)}
+                  className={`flex flex-col items-center gap-1 rounded-xl py-1.5 text-xs tabular-nums transition-colors ${
+                    isSelected
+                      ? "bg-[var(--bg-subtle)] text-[var(--ink-primary)] ring-1 ring-[var(--accent-vital)]/60"
+                      : "text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]/60"
+                  }`}
+                >
+                  <span className="text-[10px] font-medium">{weekday}</span>
+                  <span className="font-display text-xs font-bold">{d}</span>
+                  <span
+                    aria-label={isSynced ? "Synced" : "Not synced"}
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isSynced ? "bg-[var(--status-ok)]" : "bg-[var(--border-hairline)]"
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Primary Strap Telemetry Sheet */}
       <section className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
         <div className="flex items-center justify-between gap-3">
@@ -732,6 +813,10 @@ export function HelioSyncPanel({
             <li>
               <strong className="text-[var(--ink-primary)]">3. Hands-free trigger:</strong>{" "}
               Add an iOS Automation for <em>When Zepp is closed → Run Immediately</em>.
+            </li>
+            <li>
+              <strong className="text-[var(--ink-primary)]">4. Catch up missed days (Backfill):</strong>{" "}
+              Wrap your Shortcut actions in <em>Repeat 7 times</em>, use <em>Adjust Date</em> (subtract <code>Repeat Index - 1</code> days from Current Date), filter each Health query to that date, and include <code>date</code> in the JSON body. The endpoint automatically saves each day without overwriting workouts.
             </li>
           </ol>
         </div>

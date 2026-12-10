@@ -1,4 +1,5 @@
 import { createSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import type { FoodSearchItem } from "@/lib/whole-foods";
 import type {
   FoodEntry,
   HealthDailyMetrics,
@@ -288,4 +289,118 @@ export async function saveBulkHealthMetrics(
   }
   writeLocal(KEYS.health, map);
   return list.length;
+}
+
+export interface UserFoodLibrary {
+  savedManual: FoodSearchItem[];
+  recentSuggestions: FoodSearchItem[];
+}
+
+function entryToSearchItem(
+  entry: FoodEntry,
+  kind: "saved_manual" | "recent"
+): FoodSearchItem {
+  const grams = Math.max(1, Number(entry.serving_grams) || 100);
+  const factor = 100 / grams;
+  return {
+    id: `${kind}-${entry.id}`,
+    name: entry.name,
+    brand:
+      entry.brand ||
+      (kind === "saved_manual"
+        ? "Saved food"
+        : entry.source === "barcode"
+          ? "Recent barcode"
+          : "Recent"),
+    source: kind === "saved_manual" ? "whole_food" : "open_food_facts",
+    default_grams: Math.round(grams),
+    serving_label: `Last used: ${Math.round(grams)}g`,
+    per_100g: {
+      calories: Math.round(entry.calories * factor),
+      protein_g: Math.round(Number(entry.protein_g || 0) * factor * 10) / 10,
+      carbs_g: Math.round(Number(entry.carbs_g || 0) * factor * 10) / 10,
+      fat_g: Math.round(Number(entry.fat_g || 0) * factor * 10) / 10,
+      fiber_g: Math.round(Number(entry.fiber_g || 0) * factor * 10) / 10,
+    },
+  };
+}
+
+/**
+ * Loads the user's saved manual foods (permanent personal library) and recent
+ * barcode/AI foods (suggestions) directly from food_entries — no extra table required.
+ */
+export async function loadUserFoodLibrary(): Promise<UserFoodLibrary> {
+  let rows: FoodEntry[] = [];
+
+  if (isSupabaseConfigured()) {
+    const userId = await getActiveUserId();
+    if (!userId) return { savedManual: [], recentSuggestions: [] };
+    const supabase = createSupabaseBrowserClient()!;
+    const { data } = await supabase
+      .from("food_entries")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(300);
+
+    rows = (data ?? []) as FoodEntry[];
+  } else {
+    rows = [...readLocal<FoodEntry[]>(KEYS.entries, [])].sort((a, b) =>
+      b.created_at.localeCompare(a.created_at)
+    );
+  }
+
+  const seenManual = new Set<string>();
+  const seenRecent = new Set<string>();
+  const savedManual: FoodSearchItem[] = [];
+  const recentSuggestions: FoodSearchItem[] = [];
+
+  for (const row of rows) {
+    const key = row.name.trim().toLowerCase();
+    if (!key) continue;
+
+    if (row.source === "manual") {
+      if (!seenManual.has(key)) {
+        seenManual.add(key);
+        savedManual.push(entryToSearchItem(row, "saved_manual"));
+      }
+    } else if (!seenRecent.has(key) && !seenManual.has(key)) {
+      seenRecent.add(key);
+      recentSuggestions.push(entryToSearchItem(row, "recent"));
+    }
+  }
+
+  return {
+    savedManual: savedManual.slice(0, 40),
+    recentSuggestions: recentSuggestions.slice(0, 20),
+  };
+}
+
+/**
+ * Loads health metrics for a date range (e.g. last 7 days) so the Strap tab
+ * can show which days are synced vs missing.
+ */
+export async function loadHealthRange(
+  startDateIso: string,
+  endDateIso: string
+): Promise<HealthDailyMetrics[]> {
+  if (isSupabaseConfigured()) {
+    const userId = await getActiveUserId();
+    if (!userId) return [];
+    const supabase = createSupabaseBrowserClient()!;
+    const { data } = await supabase
+      .from("health_daily_metrics")
+      .select("*")
+      .eq("user_id", userId)
+      .gte("metric_date", startDateIso)
+      .lte("metric_date", endDateIso)
+      .order("metric_date", { ascending: true });
+
+    return (data ?? []) as HealthDailyMetrics[];
+  }
+
+  const map = readLocal<Record<string, HealthDailyMetrics>>(KEYS.health, {});
+  return Object.values(map)
+    .filter((m) => m.metric_date >= startDateIso && m.metric_date <= endDateIso)
+    .sort((a, b) => a.metric_date.localeCompare(b.metric_date));
 }

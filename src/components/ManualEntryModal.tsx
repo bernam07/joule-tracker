@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Bookmark,
+  Clock,
   Loader2,
   PenLine,
   Search,
@@ -10,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { ModalSheet } from "@/components/ModalSheet";
+import { loadUserFoodLibrary, type UserFoodLibrary } from "@/lib/storage";
 import { useDeferredValidation } from "@/lib/useDeferredValidation";
 import type { FoodSearchItem } from "@/lib/whole-foods";
 import {
@@ -56,6 +59,10 @@ export function ManualEntryModal({
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<FoodSearchItem[]>([]);
+  const [library, setLibrary] = useState<UserFoodLibrary>({
+    savedManual: [],
+    recentSuggestions: [],
+  });
   const [selectedFood, setSelectedFood] = useState<FoodSearchItem | null>(null);
   const [selectedGrams, setSelectedGrams] = useState(100);
 
@@ -78,6 +85,9 @@ export function ManualEntryModal({
 
   useEffect(() => {
     setMealType(defaultMealType);
+    if (open) {
+      void loadUserFoodLibrary().then(setLibrary).catch(() => {});
+    }
   }, [defaultMealType, open]);
 
   // Debounced search against /api/food-search
@@ -281,6 +291,80 @@ export function ManualEntryModal({
   const selectedRatio = Math.max(0.01, selectedGrams / 100);
   const aiTotalKcal = aiItems.reduce((s, i) => s + i.calories, 0);
 
+  const normalizedQuery = query
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  const matchesQuery = (item: FoodSearchItem) => {
+    if (!normalizedQuery) return true;
+    const hay = `${item.name} ${item.brand || ""}`
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "");
+    return normalizedQuery.split(/\s+/).every((t) => hay.includes(t));
+  };
+
+  const filteredSaved = library.savedManual.filter(matchesQuery);
+  const filteredRecent = library.recentSuggestions.filter(matchesQuery);
+  const personalNames = new Set(
+    [...filteredSaved, ...filteredRecent].map((i) => i.name.trim().toLowerCase())
+  );
+  const filteredCatalog = results.filter(
+    (item) => !personalNames.has(item.name.trim().toLowerCase())
+  );
+
+  const renderFoodRow = (
+    item: FoodSearchItem,
+    badge?: "saved" | "recent"
+  ) => (
+    <button
+      key={item.id}
+      type="button"
+      onClick={() => {
+        setSelectedFood(item);
+        setSelectedGrams(item.default_grams || 100);
+      }}
+      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-left hover:bg-[var(--bg-subtle)]"
+    >
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5">
+          <p className="truncate text-sm font-semibold text-[var(--ink-primary)]">
+            {item.name}
+          </p>
+          {badge === "saved" && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[var(--accent-vital-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-vital)]">
+              <Bookmark className="h-2.5 w-2.5" aria-hidden="true" />
+              Saved
+            </span>
+          )}
+          {badge === "recent" && (
+            <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ink-muted)]">
+              <Clock className="h-2.5 w-2.5" aria-hidden="true" />
+              Recent
+            </span>
+          )}
+        </div>
+        <p className="truncate text-xs text-[var(--ink-muted)] tabular-nums">
+          {badge ? `${item.default_grams}g default` : item.brand || "Food"} · P{" "}
+          {item.per_100g.protein_g}g · C {item.per_100g.carbs_g}g · F{" "}
+          {item.per_100g.fat_g}g
+        </p>
+      </div>
+      <div className="shrink-0 text-right tabular-nums">
+        <span className="font-display block text-sm font-bold text-[var(--ink-primary)]">
+          {badge
+            ? Math.round((item.per_100g.calories * item.default_grams) / 100)
+            : item.per_100g.calories}
+        </span>
+        <span className="block text-[10px] text-[var(--ink-muted)]">
+          {badge ? `kcal/${item.default_grams}g` : "kcal/100g"}
+        </span>
+      </div>
+    </button>
+  );
+
   return (
     <ModalSheet
       open={open}
@@ -471,59 +555,69 @@ export function ManualEntryModal({
                   )}
                 </div>
 
-                <div className="max-h-72 space-y-1.5 overflow-y-auto pr-0.5">
-                  {results.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedFood(item);
-                        setSelectedGrams(item.default_grams || 100);
-                      }}
-                      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-left hover:bg-[var(--bg-subtle)]"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-[var(--ink-primary)]">
-                          {item.name}
-                        </p>
-                        <p className="truncate text-xs text-[var(--ink-muted)] tabular-nums">
-                          {item.brand || "Food"} · P {item.per_100g.protein_g}g · C{" "}
-                          {item.per_100g.carbs_g}g · F {item.per_100g.fat_g}g
-                        </p>
-                      </div>
-                      <div className="shrink-0 text-right tabular-nums">
-                        <span className="block text-sm font-bold text-[var(--ink-primary)]">
-                          {item.per_100g.calories}
-                        </span>
-                        <span className="block text-[10px] text-[var(--ink-muted)]">
-                          kcal/100g
-                        </span>
-                      </div>
-                    </button>
-                  ))}
-
-                  {!searching && results.length === 0 && query.trim().length >= 2 && (
-                    <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 text-center">
-                      <p className="text-xs text-[var(--ink-muted)]">
-                        No exact database match for &ldquo;{query.trim()}&rdquo;.
+                <div className="max-h-80 space-y-3 overflow-y-auto pr-0.5">
+                  {filteredSaved.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="px-1 text-xs font-semibold text-[var(--accent-vital)]">
+                        My saved foods
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setAiPrompt(query.trim());
-                          setMode("ai_text");
-                          void runAiTextEstimate(query.trim());
-                        }}
-                        className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-vital)] px-3.5 py-2 text-xs font-bold text-[var(--accent-vital-ink)] hover:brightness-110"
-                      >
-                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                        Estimate &ldquo;{query.trim()}&rdquo; with AI
-                      </button>
+                      {filteredSaved.slice(0, normalizedQuery ? 8 : 5).map((item) =>
+                        renderFoodRow(item, "saved")
+                      )}
                     </div>
                   )}
+
+                  {filteredRecent.length > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="px-1 text-xs font-semibold text-[var(--ink-muted)]">
+                        Recent suggestions
+                      </p>
+                      {filteredRecent.slice(0, normalizedQuery ? 6 : 5).map((item) =>
+                        renderFoodRow(item, "recent")
+                      )}
+                    </div>
+                  )}
+
+                  {filteredCatalog.length > 0 && (
+                    <div className="space-y-1.5">
+                      {(filteredSaved.length > 0 || filteredRecent.length > 0) && (
+                        <p className="px-1 text-xs font-semibold text-[var(--ink-muted)]">
+                          {normalizedQuery ? "Database results" : "Common foods"}
+                        </p>
+                      )}
+                      {filteredCatalog.map((item) => renderFoodRow(item))}
+                    </div>
+                  )}
+
+                  {!searching &&
+                    filteredSaved.length === 0 &&
+                    filteredRecent.length === 0 &&
+                    filteredCatalog.length === 0 &&
+                    query.trim().length >= 2 && (
+                      <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 text-center">
+                        <p className="text-xs text-[var(--ink-muted)]">
+                          No exact database match for &ldquo;{query.trim()}&rdquo;.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAiPrompt(query.trim());
+                            setMode("ai_text");
+                            void runAiTextEstimate(query.trim());
+                          }}
+                          className="mt-2.5 inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent-vital)] px-3.5 py-2 text-xs font-bold text-[var(--accent-vital-ink)] hover:brightness-110"
+                        >
+                          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                          Estimate &ldquo;{query.trim()}&rdquo; with AI
+                        </button>
+                      </div>
+                    )}
                 </div>
 
-                {query.trim().length >= 3 && results.length > 0 && (
+                {query.trim().length >= 3 &&
+                  (filteredSaved.length > 0 ||
+                    filteredRecent.length > 0 ||
+                    filteredCatalog.length > 0) && (
                   <button
                     type="button"
                     onClick={() => {
